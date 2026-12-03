@@ -134,47 +134,6 @@
       "groundState": "AIRBORNE"
     }]
   },
-  "walkc4.5": {
-    "format": {
-      "default walk": "Walk {w}t ",
-      "a==1": "Max ",
-      "default": "c4.5",
-      "a!=1&&a!=4": " {a}t",
-      "a_ms": " ({a_ms}ms)",
-      "r!=1": " Run {r}t"
-    },
-    "timingEntries": [{
-      "var": "w", "min": 1,
-      "inputs": "Wad",
-      "sprint": false,
-      "groundState": "GROUNDED"
-    }, {
-      "var": "a",
-      "inputs": 0,
-      "sprint": false,
-      "groundState": "JUMPING"
-    }, {
-      "var": "a", "min": 0,
-      "inputs": 0,
-      "sprint": false,
-      "groundState": "AIRBORNE"
-    }, {
-      "min": 1,
-      "inputs": 0,
-      "sprint": true,
-      "groundState": "AIRBORNE"
-    }, {
-      "inputs": 0,
-      "groundState": "GROUNDED"
-    }, {
-      "var": "r", "min": 1,
-      "inputs": 0,
-      "groundState": "GROUNDED"
-    }, {
-      "inputs": 0,
-      "groundState": "JUMPING"
-    }]
-  },
   "burst": {
     "format": {
       "default": "Burst",

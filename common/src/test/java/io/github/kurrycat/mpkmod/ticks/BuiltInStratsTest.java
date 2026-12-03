@@ -177,18 +177,6 @@ public class BuiltInStratsTest {
     }
 
     @Test
-    void walkIntoC45() {
-        assertEquals("Walk 2t c4.5", match(
-                "W:G", "W:G",
-                "W:J", "W:A", "W:A", "W:A", "W:A:P",
-                "W:G:P", "W:G:P", "W:J:P"));
-        assertEquals("Walk 1t c4.5 2t Run 3t", match(
-                "W:G",
-                "W:J", "W:A", "W:A:P",
-                "W:G:P", "W:G:P", "W:G:P", "W:G:P", "W:J:P"));
-    }
-
-    @Test
     void walkThenSprintJumpIsNotAWalkTiming() {
         String result = match("W:G", "W:G", "W:J:P", "W:A:P");
         assertFalse(result != null && result.contains("Walk"), result);
