@@ -210,10 +210,10 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                             landingBlock.boundingBox.setMaxZ(landingBlock.boundingBox.getMax().getZ() - 0.6D);
                             break;
                         case ENTER:
-                            landingBlock.boundingBox.setMaxX((int) landingBlock.boundingBox.getMin().getX() + 0.7D);
-                            landingBlock.boundingBox.setMaxZ((int) landingBlock.boundingBox.getMin().getZ() + 0.7D);
-                            landingBlock.boundingBox.setMinX((int) landingBlock.boundingBox.getMin().getX() + 0.3D);
-                            landingBlock.boundingBox.setMinZ((int) landingBlock.boundingBox.getMin().getZ() + 0.3D);
+                            // Middle of the block space: the hitbox reaches it when its center is inside, like grabbing a ladder
+                            BoundingBox3D bb = landingBlock.boundingBox;
+                            double x = Math.floor((bb.minX() + bb.maxX()) / 2), z = Math.floor((bb.minZ() + bb.maxZ()) / 2);
+                            bb.setMinX(x + 0.3D).setMaxX(x + 0.7D).setMinZ(z + 0.3D).setMaxZ(z + 0.7D);
                             break;
                     }
                 }

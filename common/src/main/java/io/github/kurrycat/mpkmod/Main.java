@@ -23,6 +23,7 @@ import io.github.kurrycat.mpkmod.util.BoundingBox3D;
 import io.github.kurrycat.mpkmod.util.ItrUtil;
 import io.github.kurrycat.mpkmod.util.MathUtil;
 import io.github.kurrycat.mpkmod.util.Vector2D;
+import io.github.kurrycat.mpkmod.util.Vector3D;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -48,7 +49,11 @@ public class Main implements MPKModule {
         API.registerGUIScreen("lb_gui", new LandingBlockGuiScreen());
         API.registerKeyBinding("lb_set",
                 () -> {
-                    List<BoundingBox3D> boundingBox3DList = WorldInteraction.getLookingAtCollisionBoundingBoxes();
+                    List<BoundingBox3D> boundingBox3DList = new ArrayList<>(WorldInteraction.getLookingAtCollisionBoundingBoxes());
+                    // Blocks without collision (vines, cobwebs) use their whole block space
+                    Vector3D lookingAt = boundingBox3DList.isEmpty() ? WorldInteraction.getLookingAt() : null;
+                    if (lookingAt != null && !"minecraft:air".equals(WorldInteraction.getBlockName(lookingAt)))
+                        boundingBox3DList.add(new BoundingBox3D(lookingAt, lookingAt.add(1)));
                     List<LandingBlock> lbs = LandingBlock.asLandingBlocks(boundingBox3DList);
                     lbs.forEach(lb -> {
                         if (LandingBlockGuiScreen.lbs.contains(lb))
