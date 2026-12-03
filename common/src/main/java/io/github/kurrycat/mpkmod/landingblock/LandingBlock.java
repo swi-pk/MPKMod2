@@ -7,6 +7,7 @@ import io.github.kurrycat.mpkmod.gui.infovars.InfoString;
 import io.github.kurrycat.mpkmod.util.BoundingBox3D;
 import io.github.kurrycat.mpkmod.util.Vector3D;
 
+import java.awt.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -23,6 +24,9 @@ public class LandingBlock {
     public BoundingBox3D boundingBox;
     public boolean enabled = true;
     public boolean highlight = false;
+    // Color of this block's offset messages
+    public static final Color DEFAULT_COLOR = new Color(98, 255, 74, 157);
+    public Color color = DEFAULT_COLOR;
 
     public List<Vector3D> offsets = new ArrayList<>();
     @InfoString.Field

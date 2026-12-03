@@ -4,7 +4,9 @@ import io.github.kurrycat.mpkmod.compatibility.MCClasses.FontRenderer;
 import io.github.kurrycat.mpkmod.compatibility.MCClasses.Player;
 import io.github.kurrycat.mpkmod.compatibility.MCClasses.Renderer2D;
 import io.github.kurrycat.mpkmod.compatibility.MCClasses.WorldInteraction;
+import io.github.kurrycat.mpkmod.compatibility.MCClasses.SoundManager;
 import io.github.kurrycat.mpkmod.gui.ComponentScreen;
+import io.github.kurrycat.mpkmod.gui.Theme;
 import io.github.kurrycat.mpkmod.gui.components.*;
 import io.github.kurrycat.mpkmod.gui.components.Button;
 import io.github.kurrycat.mpkmod.gui.interfaces.KeyInputListener;
@@ -15,23 +17,48 @@ import io.github.kurrycat.mpkmod.util.*;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class LandingBlockGuiScreen extends ComponentScreen {
     public static List<LandingBlock> lbs = new ArrayList<>();
     public static Color lbListColorItemEdge = new Color(255, 255, 255, 95);
     public static Color lbListColorBg = new Color(31, 31, 31, 150);
+    /** Colors a landing block's offset messages can have, the first is the default. */
+    public static final Color[] LB_COLORS = {
+            LandingBlock.DEFAULT_COLOR,
+            new Color(255, 68, 68, 157),
+            new Color(255, 150, 50, 157),
+            new Color(255, 230, 74, 157),
+            new Color(74, 230, 255, 157),
+            new Color(74, 120, 255, 157),
+            new Color(190, 90, 255, 157),
+            new Color(255, 110, 200, 157),
+            new Color(230, 230, 230, 157)
+    };
 
     private LBList lbList;
     private DeletePane deletePane;
 
-    /** Saves this tick's offsets and returns the total offset of each landing block that saved one. */
-    public static List<Double> calculateLBOffsets() {
-        List<Double> totals = new ArrayList<>();
+    /** Adds a landing block in the first color no other block has, or a random one once all are taken. */
+    public static void addWithNewColor(LandingBlock lb) {
+        lb.color = LB_COLORS[ThreadLocalRandom.current().nextInt(LB_COLORS.length)];
+        for (Color c : LB_COLORS) {
+            if (lbs.stream().noneMatch(other -> c.equals(other.color))) {
+                lb.color = c;
+                break;
+            }
+        }
+        lbs.add(lb);
+    }
+
+    /** Saves this tick's offsets and returns the landing blocks that saved one. */
+    public static List<LandingBlock> calculateLBOffsets() {
+        List<LandingBlock> saved = new ArrayList<>();
         lbs.forEach(lb -> {
             if (lb.saveOffsetIfInRange() != null)
-                totals.add(lb.totalOffset);
+                saved.add(lb);
         });
-        return totals;
+        return saved;
     }
 
     @Override
@@ -86,6 +113,10 @@ public class LandingBlockGuiScreen extends ComponentScreen {
     }
 
     public static class LBList extends ScrollableList<LBListItem> {
+        private static final double SWATCH = 11;
+        // Item whose color row is open, if any
+        private LBListItem colorPickerItem = null;
+
         public LBList(Vector2D pos, Vector2D size) {
             this.setPos(pos);
             this.setSize(size);
@@ -95,11 +126,11 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                 if (Mouse.Button.LEFT.equals(mouseButton)) {
                     Vector3D lookingAt = WorldInteraction.getLookingAt();
                     if (lookingAt != null) {
-                        lbs.add(new LandingBlock(new BoundingBox3D(lookingAt, lookingAt.add(1))));
+                        addWithNewColor(new LandingBlock(new BoundingBox3D(lookingAt, lookingAt.add(1))));
                     } else if (Player.getLatest() != null) {
-                        lbs.add(new LandingBlock(BoundingBox3D.asBlockPos(Player.getLatest().getPos())));
+                        addWithNewColor(new LandingBlock(BoundingBox3D.asBlockPos(Player.getLatest().getPos())));
                     } else {
-                        lbs.add(new LandingBlock(new BoundingBox3D(new Vector3D(0, 0, 0), new Vector3D(0, 0, 0))));
+                        addWithNewColor(new LandingBlock(new BoundingBox3D(new Vector3D(0, 0, 0), new Vector3D(0, 0, 0))));
                     }
                     lbs.get(lbs.size() - 1).calculateWalls();
                     items.add(new LBListItem(this, lbs.get(lbs.size() - 1)));
@@ -128,11 +159,67 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                 p.first.landingBlock.highlight = true;
 
             components.forEach(c -> c.render(mouse));
+            renderColorPicker(mouse);
+        }
+
+        public void toggleColorPicker(LBListItem item) {
+            colorPickerItem = colorPickerItem == item ? null : item;
+        }
+
+        /** Row of colors below the item's color button, drawn over the list. */
+        private void renderColorPicker(Vector2D mouse) {
+            if (colorPickerItem != null && !items.contains(colorPickerItem)) colorPickerItem = null;
+            if (colorPickerItem == null) return;
+
+            Vector2D pickerPos = colorPickerPos(colorPickerItem);
+            Renderer2D.drawRectWithEdge(pickerPos, colorPickerSize(), 1, new Color(31, 31, 31, 230), lbListColorItemEdge);
+            for (int i = 0; i < LB_COLORS.length; i++) {
+                Vector2D swatchPos = swatchPos(pickerPos, i);
+                boolean selected = LB_COLORS[i].equals(colorPickerItem.landingBlock.color);
+                boolean hovered = BoundingBox2D.fromPosSize(swatchPos, new Vector2D(SWATCH, SWATCH)).contains(mouse);
+                Renderer2D.drawRectWithEdge(swatchPos, new Vector2D(SWATCH, SWATCH), 1, LB_COLORS[i],
+                        selected || hovered ? Color.WHITE : LB_COLORS[i]);
+            }
+        }
+
+        private Vector2D colorPickerSize() {
+            return new Vector2D(LB_COLORS.length * (SWATCH + 1) + 3, SWATCH + 4);
+        }
+
+        private Vector2D colorPickerPos(LBListItem item) {
+            // Right edge lines up with the color button, opening below it
+            Vector2D button = item.colorButton.getDisplayedPos();
+            return new Vector2D(button.getX() + SWATCH - colorPickerSize().getX(), button.getY() + SWATCH + 1);
+        }
+
+        private static Vector2D swatchPos(Vector2D pickerPos, int i) {
+            return pickerPos.add(2 + i * (SWATCH + 1), 2);
         }
 
         @Override
         public boolean handleMouseInput(Mouse.State state, Vector2D mousePos, Mouse.Button button) {
+            if (colorPickerItem != null && state == Mouse.State.DOWN) {
+                LBListItem item = colorPickerItem;
+                colorPickerItem = null;
+                Vector2D pickerPos = colorPickerPos(item);
+                for (int i = 0; i < LB_COLORS.length; i++) {
+                    if (BoundingBox2D.fromPosSize(swatchPos(pickerPos, i), new Vector2D(SWATCH, SWATCH)).contains(mousePos)) {
+                        item.landingBlock.color = LB_COLORS[i];
+                        SoundManager.playButtonSound();
+                        return true;
+                    }
+                }
+                // Clicking the picker or its button only closes it, anything else still goes through
+                if (BoundingBox2D.fromPosSize(pickerPos, colorPickerSize()).contains(mousePos) || item.colorButton.contains(mousePos))
+                    return true;
+            }
             return super.handleMouseInput(state, mousePos, button);
+        }
+
+        @Override
+        public boolean handleMouseScroll(Vector2D mousePos, int delta) {
+            colorPickerItem = null;
+            return super.handleMouseScroll(mousePos, delta);
         }
     }
 
@@ -147,6 +234,7 @@ public class LandingBlockGuiScreen extends ComponentScreen {
         public Button collapseButton;
         public Button deleteButton;
         public Button landingModeButton;
+        public Button colorButton;
 
         public LBListItem(ScrollableList<LBListItem> parent, LandingBlock landingBlock) {
             super(parent);
@@ -199,6 +287,16 @@ public class LandingBlockGuiScreen extends ComponentScreen {
             });
             deleteButton.textColor = Color.RED;
             deleteButton.pressedTextColor = Color.RED;
+
+            colorButton = new Button("", Vector2D.OFFSCREEN, new Vector2D(11, 11), mouseButton -> {
+                if (mouseButton == Mouse.Button.LEFT) ((LBList) parent).toggleColorPicker(this);
+            }) {
+                @Override
+                public void render(Vector2D mouse) {
+                    Renderer2D.drawRectWithEdge(getDisplayedPos(), getDisplayedSize(), 1, landingBlock.color,
+                            contains(mouse) ? Color.WHITE : Theme.lightEdge);
+                }
+            };
 
             landingModeButton = new Button("", Vector2D.OFFSCREEN, Vector2D.ZERO, mouseButton -> {
                 if (mouseButton == Mouse.Button.LEFT) {
@@ -258,6 +356,9 @@ public class LandingBlockGuiScreen extends ComponentScreen {
             deleteButton.setPos(pos.add(size.getX() - size.getX() / 8, size.getY() / (collapsed ? 2 : 3) - 5.5).round());
             deleteButton.render(mouse);
 
+            colorButton.setPos(pos.add(size.getX() - size.getX() / 8 - 13, size.getY() / (collapsed ? 2 : 3) - 5.5).round());
+            colorButton.render(mouse);
+
             landingModeButton.setPos(pos.add(size.getX() - size.getX() / 8, size.getY() / 3 * 2 - 5.5).round());
             landingModeButton.setSize(new Vector2D(size.getX() / 16 + collapseButton.getDisplayedSize().getX(), 11));
             landingModeButton.enabled = !collapsed;
@@ -267,8 +368,8 @@ public class LandingBlockGuiScreen extends ComponentScreen {
 
         public boolean handleMouseInput(Mouse.State state, Vector2D mousePos, Mouse.Button button) {
             return ItrUtil.orMapAll(
-                    collapsed ? ItrUtil.getAllOfType(MouseInputListener.class, enabled, collapseButton, deleteButton, landingModeButton) :
-                            ItrUtil.getAllOfType(MouseInputListener.class, minX, minY, minZ, maxX, maxY, maxZ, enabled, collapseButton, deleteButton, landingModeButton),
+                    collapsed ? ItrUtil.getAllOfType(MouseInputListener.class, enabled, collapseButton, deleteButton, colorButton, landingModeButton) :
+                            ItrUtil.getAllOfType(MouseInputListener.class, minX, minY, minZ, maxX, maxY, maxZ, enabled, collapseButton, deleteButton, colorButton, landingModeButton),
                     ele -> ele.handleMouseInput(state, mousePos, button)
             );
         }

@@ -62,7 +62,13 @@ public class MessageQueue extends ResizableComponent {
     }
 
     public void postMessage(String content, boolean highlighted) {
+        postMessage(content, highlighted, null);
+    }
+
+    /** color: fills the message when highlighted, otherwise marks it with a square at its left edge. Null uses the queue's colors. */
+    public void postMessage(String content, boolean highlighted, Color color) {
         Message message = new Message(this, content);
+        message.color = color;
         if (highlighted) message.highlight();
         messages.add(0, message);
     }
@@ -77,6 +83,7 @@ public class MessageQueue extends ResizableComponent {
         public Instant created;
         public MessageQueue parent;
         public boolean highlighted = false;
+        public Color color = null;
 
         /**
          * max age in ms
@@ -97,7 +104,8 @@ public class MessageQueue extends ResizableComponent {
             long age = getAge();
             double fadeOutAlpha = age < maxAge - fadeOutTime ? 255 : MathUtil.map(maxAge - Math.min(age, maxAge), fadeOutTime, 0, 255, 0);
 
-            Color backgroundColor = highlighted ? parent.messageHighlightBackgroundColor : parent.messageBackgroundColor;
+            Color backgroundColor = !highlighted ? parent.messageBackgroundColor :
+                    color != null ? color : parent.messageHighlightBackgroundColor;
 
             Renderer2D.drawRect(pos, size,
                     ColorUtil.withAlpha(
@@ -105,6 +113,15 @@ public class MessageQueue extends ResizableComponent {
                             Math.min(fadeOutAlpha, backgroundColor.getAlpha())
                     )
             );
+            if (!highlighted && color != null) {
+                // Square in the message's color at its left edge
+                double square = 5;
+                Renderer2D.drawRect(
+                        new Vector2D(pos.getX() + (size.getY() - square) / 2, pos.getY() + (size.getY() - square) / 2),
+                        new Vector2D(square, square),
+                        ColorUtil.withAlpha(color, fadeOutAlpha)
+                );
+            }
             FontRenderer.drawCenteredString(this.content, pos.add(size.div(2)).add(0, 1),
                     ColorUtil.withAlpha(parent.messageColor, fadeOutAlpha), false);
         }

@@ -20,6 +20,7 @@ import io.github.kurrycat.mpkmod.modules.ModuleManager;
 import io.github.kurrycat.mpkmod.settings.Settings;
 import io.github.kurrycat.mpkmod.ticks.TimingStorage;
 import io.github.kurrycat.mpkmod.util.BoundingBox3D;
+import io.github.kurrycat.mpkmod.util.ColorUtil;
 import io.github.kurrycat.mpkmod.util.ItrUtil;
 import io.github.kurrycat.mpkmod.util.MathUtil;
 import io.github.kurrycat.mpkmod.util.Vector2D;
@@ -60,7 +61,7 @@ public class Main implements MPKModule {
                             LandingBlockGuiScreen.lbs.remove(lb);
                         else {
                             lb.calculateWalls();
-                            LandingBlockGuiScreen.lbs.add(lb);
+                            LandingBlockGuiScreen.addWithNewColor(lb);
                         }
                     });
                 }
@@ -160,9 +161,8 @@ public class Main implements MPKModule {
                                         if (lb.enabled || lb.highlight && lb.boundingBox != null)
                                             Renderer3D.drawBox(
                                                     lb.boundingBox.expand(0.005D),
-                                                    lb.highlight ?
-                                                            new Color(98, 255, 74, 157) :
-                                                            new Color(255, 68, 68, 157),
+                                                    // More opaque while hovered in the landing block list
+                                                    lb.highlight ? ColorUtil.withAlpha(lb.color, 230) : lb.color,
                                                     e.partialTicks
                                             );
                                     }
@@ -178,12 +178,13 @@ public class Main implements MPKModule {
                         e -> {
                             Profiler.startSection("calculateLBOffsets");
                             LandingBlockGuiScreen.calculateLBOffsets()
-                                    .forEach(total -> {
+                                    .forEach(lb -> {
                                         if (mainGUI == null) return;
                                         mainGUI.postMessage(
                                                 "offset",
-                                                MathUtil.formatDecimals(total, 5, false),
-                                                total >= 0
+                                                MathUtil.formatDecimals(lb.totalOffset, 5, false),
+                                                lb.totalOffset >= 0,
+                                                lb.color
                                         );
                                     });
                             Profiler.endSection();

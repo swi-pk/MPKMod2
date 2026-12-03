@@ -33,9 +33,14 @@ public abstract class ComponentScreen extends MPKGuiScreen implements PaneHolder
     private Vector2D holdingSetPosOffset = null;
 
     public void postMessage(String receiverID, String content, boolean highlighted) {
+        postMessage(receiverID, content, highlighted, null);
+    }
+
+    /** Like {@link #postMessage(String, String, boolean)}, with the message in its own color, or the queue's when null. */
+    public void postMessage(String receiverID, String content, boolean highlighted, Color color) {
         MessageQueue q = MessageQueue.getReceiverFor(receiverID, ItrUtil.getAllOfType(MessageQueue.class, movableComponents));
         if (q != null)
-            q.postMessage(content, highlighted);
+            q.postMessage(content, highlighted, color);
     }
 
     public void onGuiInit() {
