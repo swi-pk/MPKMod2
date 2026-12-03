@@ -19,7 +19,15 @@ public final class Timing {
     private final LinkedHashMap<FormatCondition, FormatString> format;
     private final TimingEntry[] timingEntries;
     private final boolean symmetrical;
+    // Matching starts at the standing-still tick itself, so its sneak state can be checked
+    private final boolean includeStopTick;
     private final Timing mirrored;
+    // Breaks ties between strats matching the same ticks: the stricter one wins
+    private final int specificity;
+
+    public Timing(LinkedHashMap<FormatCondition, FormatString> format, TimingEntry[] timingEntries, Boolean symmetrical) {
+        this(format, timingEntries, symmetrical, null);
+    }
 
     @JsonCreator
     public Timing(
@@ -28,13 +36,22 @@ public final class Timing {
             @JsonProperty("timingEntries")
             TimingEntry[] timingEntries,
             @JsonProperty("symmetrical")
-            Boolean symmetrical
+            Boolean symmetrical,
+            @JsonProperty("includeStopTick")
+            Boolean includeStopTick
     ) {
         if (symmetrical == null) symmetrical = false;
 
         this.format = format;
         this.timingEntries = timingEntries;
         this.symmetrical = symmetrical;
+        this.includeStopTick = includeStopTick != null && includeStopTick;
+        int specificity = timingEntries.length;
+        for (TimingEntry e : timingEntries) {
+            if (e.P != null) specificity++;
+            if (e.N != null) specificity++;
+        }
+        this.specificity = specificity;
 
         this.mirrored = this.symmetrical ? makeMirrored() : null;
 
@@ -56,7 +73,7 @@ public final class Timing {
         Match result = null;
         for (int i = 0; i < inputList.size() - 1; i++) {
             if (inputList.get(i).isStopTick() && !inputList.get(i + 1).isStopTick()) {
-                List<TimingInput> inputSubList = inputList.subList(i + 1, inputList.size());
+                List<TimingInput> inputSubList = inputList.subList(includeStopTick ? i : i + 1, inputList.size());
                 Match match = startsWithMatch(inputSubList);
 
                 if (match == null && isSymmetrical())
@@ -84,7 +101,7 @@ public final class Timing {
         }
 
         //System.out.printf("Match: %s\nVars: %s\n\n", inputList, vars);
-        return new Match(getFormatString(vars), vars.size(), inputList.size() - startIndex);
+        return new Match(getFormatString(vars), vars.size(), inputList.size() - startIndex, specificity);
     }
 
     private Timing makeMirrored() {
@@ -92,7 +109,7 @@ public final class Timing {
         for (int i = 0; i < timingEntries.length; i++) {
             mirroredTimingEntries[i] = timingEntries[i].mirrored();
         }
-        return new Timing(format, mirroredTimingEntries, false);
+        return new Timing(format, mirroredTimingEntries, false, includeStopTick);
     }
 
     private String getFormatString(HashMap<String, TickMS> vars) {
@@ -305,19 +322,23 @@ public final class Timing {
     public static class Match implements Comparable<Match> {
         private final int numberOfVars;
         private final int endOffset;
+        private final int specificity;
         public String displayString;
 
-        private Match(String displayString, int numberOfVars, int endOffset) {
+        private Match(String displayString, int numberOfVars, int endOffset, int specificity) {
             this.displayString = displayString;
             this.numberOfVars = numberOfVars;
             this.endOffset = endOffset;
+            this.specificity = specificity;
         }
 
         @Override
         public int compareTo(Match o) {
             if (this.endOffset != o.endOffset)
                 return Integer.compare(this.endOffset, o.endOffset);
-            return Integer.compare(this.numberOfVars, o.numberOfVars);
+            if (this.numberOfVars != o.numberOfVars)
+                return Integer.compare(this.numberOfVars, o.numberOfVars);
+            return Integer.compare(o.specificity, this.specificity);
         }
     }
 

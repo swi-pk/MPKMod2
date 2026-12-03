@@ -28,7 +28,7 @@ public class Settings {
     public static BooleanSetting moreTimings = new BooleanSetting(
             "moreTimings",
             "More Timings",
-            "Detect pessi marks, pessi FMMs and marks with A/D held before the jump. Turn off to use slightly less CPU",
+            "Detect pessi marks, pessi FMMs, strafejams, bursts, reverse rex, walking into FMM or c4.5 and marks with A/D held before the jump. Turn off to use slightly less CPU",
             true
     );
 

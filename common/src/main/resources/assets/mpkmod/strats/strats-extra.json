@@ -54,6 +54,227 @@
     }],
     "symmetrical": true
   },
+  "strafejam": {
+    "format": {
+      "default": "Strafejam {s}t",
+      "s_ms": " ({s_ms}ms)"
+    },
+    "timingEntries": [{
+      "min": 0,
+      "inputs": "D",
+      "groundState": "GROUNDED"
+    }, {
+      "var": "s",
+      "inputs": "WD",
+      "groundState": "JUMPING"
+    }, {
+      "var": "s", "min": 0,
+      "inputs": "WD",
+      "groundState": "AIRBORNE"
+    }, {
+      "inputs": "W",
+      "groundState": "AIRBORNE"
+    }],
+    "symmetrical": true
+  },
+  "markstrafejam": {
+    "format": {
+      "default": "Strafejam {s}t",
+      "s_ms": " ({s_ms}ms)"
+    },
+    "timingEntries": [{
+      "min": 0,
+      "inputs": "D",
+      "groundState": "GROUNDED"
+    }, {
+      "var": "s",
+      "inputs": "D",
+      "groundState": "JUMPING"
+    }, {
+      "var": "s", "min": 0,
+      "inputs": "D",
+      "groundState": "AIRBORNE"
+    }, {
+      "var": "s", "min": 1,
+      "inputs": "WD",
+      "groundState": "AIRBORNE"
+    }, {
+      "inputs": "W",
+      "groundState": "AIRBORNE"
+    }],
+    "symmetrical": true
+  },
+  "walkfmm": {
+    "format": {
+      "default walk": "Walk {w}t ",
+      "a==1": "Max ",
+      "default": "FMM",
+      "a!=1": " {a}t",
+      "a_ms": " ({a_ms}ms)"
+    },
+    "timingEntries": [{
+      "var": "w", "min": 1,
+      "inputs": "Wad",
+      "sprint": false,
+      "groundState": "GROUNDED"
+    }, {
+      "var": "a",
+      "inputs": 0,
+      "sprint": false,
+      "groundState": "JUMPING"
+    }, {
+      "var": "a", "min": 0,
+      "inputs": 0,
+      "sprint": false,
+      "groundState": "AIRBORNE"
+    }, {
+      "min": 1,
+      "inputs": 0,
+      "sprint": true,
+      "groundState": "AIRBORNE"
+    }]
+  },
+  "walkc4.5": {
+    "format": {
+      "default walk": "Walk {w}t ",
+      "a==1": "Max ",
+      "default": "c4.5",
+      "a!=1&&a!=4": " {a}t",
+      "a_ms": " ({a_ms}ms)",
+      "r!=1": " Run {r}t"
+    },
+    "timingEntries": [{
+      "var": "w", "min": 1,
+      "inputs": "Wad",
+      "sprint": false,
+      "groundState": "GROUNDED"
+    }, {
+      "var": "a",
+      "inputs": 0,
+      "sprint": false,
+      "groundState": "JUMPING"
+    }, {
+      "var": "a", "min": 0,
+      "inputs": 0,
+      "sprint": false,
+      "groundState": "AIRBORNE"
+    }, {
+      "min": 1,
+      "inputs": 0,
+      "sprint": true,
+      "groundState": "AIRBORNE"
+    }, {
+      "inputs": 0,
+      "groundState": "GROUNDED"
+    }, {
+      "var": "r", "min": 1,
+      "inputs": 0,
+      "groundState": "GROUNDED"
+    }, {
+      "inputs": 0,
+      "groundState": "JUMPING"
+    }]
+  },
+  "burst": {
+    "format": {
+      "default": "Burst",
+      "x!=1": " {x}t",
+      "x_ms": " ({x_ms}ms)"
+    },
+    "timingEntries": [{
+      "var": "x", "min": 0,
+      "inputs": "wasd?",
+      "sneak": false,
+      "groundState": "GROUNDED"
+    }, {
+      "var": "x", "min": 1,
+      "inputs": "wasd?",
+      "sneak": true,
+      "groundState": "GROUNDED"
+    }, {
+      "var": "x",
+      "inputs": "wasd?",
+      "sneak": false,
+      "groundState": "GROUNDED"
+    }, {
+      "inputs": "wasd?",
+      "groundState": "JUMPING"
+    }]
+  },
+  "burstfromstanding": {
+    "format": {
+      "default": "Burst",
+      "x!=1": " {x}t",
+      "x_ms": " ({x_ms}ms)"
+    },
+    "timingEntries": [{
+      "inputs": "",
+      "sneak": true,
+      "groundState": "GROUNDED"
+    }, {
+      "var": "x",
+      "inputs": "wasd?",
+      "sneak": false,
+      "groundState": "GROUNDED"
+    }, {
+      "inputs": "wasd?",
+      "groundState": "JUMPING"
+    }],
+    "includeStopTick": true
+  },
+  "burstjam": {
+    "format": {
+      "default": "Burstjam",
+      "x!=1": " {x}t",
+      "x_ms": " ({x_ms}ms)"
+    },
+    "timingEntries": [{
+      "var": "x", "min": 0,
+      "inputs": "wasd?",
+      "sneak": false,
+      "groundState": "GROUNDED"
+    }, {
+      "var": "x", "min": 1,
+      "inputs": "wasd?",
+      "sneak": true,
+      "groundState": "GROUNDED"
+    }, {
+      "inputs": "wasd?",
+      "groundState": "JUMPING"
+    }]
+  },
+  "reverserex": {
+    "format": {
+      "s!=1": "{s}t ",
+      "default": "Reverse Rex",
+      "s_ms": " ({s_ms}ms)",
+      "w!=1": " Walk {w}t"
+    },
+    "timingEntries": [{
+      "var": "s",
+      "inputs": "SD",
+      "groundState": "JUMPING"
+    }, {
+      "var": "s", "min": 0,
+      "inputs": "SD",
+      "groundState": "AIRBORNE"
+    }, {
+      "min": 1,
+      "inputs": "S",
+      "groundState": "AIRBORNE"
+    }, {
+      "inputs": "S",
+      "groundState": "GROUNDED"
+    }, {
+      "var": "w", "min": 1,
+      "inputs": "S",
+      "groundState": "GROUNDED"
+    }, {
+      "inputs": "W",
+      "groundState": "JUMPING"
+    }],
+    "symmetrical": true
+  },
   "pessifmm": {
     "format": {
       "k==0": "A7HH",
