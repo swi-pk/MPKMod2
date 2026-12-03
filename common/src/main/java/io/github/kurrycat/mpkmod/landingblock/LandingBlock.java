@@ -42,6 +42,14 @@ public class LandingBlock {
     private double wallMinX = 0, wallMaxX = 0, wallMinZ = 0, wallMaxZ = 0;
     private boolean wallsCalculated = false;
 
+    // Touch mode: the closest point of the current approach, see updateTouch
+    private static final double TOUCH_REARM = 0.01;
+    private enum TouchState {OUT, APPROACHING, RECORDED, RECEDING}
+    private TouchState touchState = TouchState.OUT;
+    private Vector3D touchBest = null;
+    double touchBestTotal;
+    private double touchLow;
+
     public static List<LandingBlock> asLandingBlocks(List<BoundingBox3D> collisionBoundingBoxes) {
         return collisionBoundingBoxes.stream().map(LandingBlock::new).collect(Collectors.toCollection(ArrayList<LandingBlock>::new));
     }
@@ -62,6 +70,14 @@ public class LandingBlock {
     }
 
     public Vector3D saveOffsetIfInRange() {
+        if (landingMode == LandingMode.TOUCH) {
+            BoundingBox3D playerBB = landingMode.getPlayerBB();
+            if (playerBB == null) return null;
+            Player before = Player.getBeforeLatest();
+            Vector3D closest = updateTouch(before == null ? null : before.getBoundingBox(), playerBB);
+            return closest == null ? null : save(closest, touchBestTotal);
+        }
+
         if (!isTryingToLandOn()) return null;
         BoundingBox3D playerBB = landingMode.getPlayerBB();
         if (playerBB == null) return null;
@@ -72,11 +88,15 @@ public class LandingBlock {
         if (!wallsCalculated) calculateWalls();
         offset = applyWalls(offset, playerBB);
 
+        return save(offset, totalOffset(offset));
+    }
+
+    private Vector3D save(Vector3D offset, double total) {
         offsets.add(offset);
         while (offsets.size() > MAX_OFFSETS_SAVED)
             offsets.remove(0);
 
-        totalOffset = totalOffset(offset);
+        totalOffset = total;
         if (pb == null || totalOffset > pbTotalOffset) {
             pb = offset;
             pbTotalOffset = totalOffset;
@@ -87,6 +107,94 @@ public class LandingBlock {
         lastTimeOffsetSaved = API.tickTime;
 
         return offset.copy();
+    }
+
+    /**
+     * Touch mode, called every tick with the hitbox before and after the tick. Returns a hit on the tick
+     * it happens, or the closest miss of each approach once the player stops getting closer, so
+     * overshooting or walking past doesn't overwrite it. Otherwise null. The value is in touchBestTotal.
+     */
+    Vector3D updateTouch(BoundingBox3D lastBB, BoundingBox3D playerBB) {
+        if (lastBB == null) lastBB = playerBB;
+        // Minecraft moves Y, then X, then Z, so check the hitbox after each step
+        Vector3D afterY = overlaps(playerBB, lastBB, lastBB);
+        Vector3D afterX = overlaps(playerBB, playerBB, lastBB);
+        Vector3D afterZ = overlaps(playerBB, playerBB, playerBB);
+        Vector3D overlaps = afterY;
+        double total = touchValue(afterY, 1);
+        double x = touchValue(afterX, 0), z = touchValue(afterZ, 2);
+        if (x > total) { total = x; overlaps = afterX; }
+        if (z > total) { total = z; overlaps = afterZ; }
+
+        if (total <= -0.3) {
+            // Left the range right after getting closest
+            boolean approaching = touchState == TouchState.APPROACHING;
+            touchState = TouchState.OUT;
+            return approaching ? touchBest : null;
+        }
+        boolean hit = total >= 0;
+
+        switch (touchState) {
+            case APPROACHING:
+                if (hit || total > touchBestTotal) break;
+                touchState = TouchState.RECORDED;
+                return touchBest;
+            case RECORDED:
+                // Getting closer than a recorded miss is a new approach, a recorded hit stays until moving away
+                if (touchBestTotal < 0 && total > touchBestTotal + EPS) break;
+                if (total < Math.min(touchBestTotal, 0) - TOUCH_REARM) {
+                    touchState = TouchState.RECEDING;
+                    touchLow = total;
+                }
+                return null;
+            case RECEDING:
+                if (total > touchLow + EPS) break;
+                touchLow = Math.min(touchLow, total);
+                return null;
+            case OUT:
+            default:
+                break;
+        }
+        // Getting closer, or hit
+        touchBest = overlaps;
+        touchBestTotal = total;
+        touchState = hit ? TouchState.RECORDED : TouchState.APPROACHING;
+        return hit ? touchBest : null;
+    }
+
+    /** Overlaps with the landing block of a hitbox taking each axis from the given box. */
+    private Vector3D overlaps(BoundingBox3D yBB, BoundingBox3D xBB, BoundingBox3D zBB) {
+        return new Vector3D(
+                overlap(boundingBox.minX(), boundingBox.maxX(), xBB.minX(), xBB.maxX()),
+                overlap(boundingBox.minY(), boundingBox.maxY(), yBB.minY(), yBB.maxY()),
+                overlap(boundingBox.minZ(), boundingBox.maxZ(), zBB.minZ(), zBB.maxZ())
+        );
+    }
+
+    /** Positive overlap, negative gap, 0 when touching. */
+    private static double overlap(double lbMin, double lbMax, double pMin, double pMax) {
+        double overlap = Math.min(lbMax, pMax) - Math.max(lbMin, pMin);
+        return Math.abs(overlap) < EPS ? 0 : overlap;
+    }
+
+    /**
+     * Touch value of a hitbox right after Minecraft moved it along one axis (0 X, 1 Y, 2 Z).
+     * Apart: the distance to the block (negative). Touching the face that axis hits, or inside: 0.
+     * Touching another face: -Infinity, since the step that moved toward that face already counted it.
+     */
+    static double touchValue(Vector3D overlaps, int movedAxis) {
+        double x = overlaps.getX(), y = overlaps.getY(), z = overlaps.getZ();
+        if (x < 0 || y < 0 || z < 0) {
+            double gapSq = 0;
+            if (x < 0) gapSq += x * x;
+            if (y < 0) gapSq += y * y;
+            if (z < 0) gapSq += z * z;
+            return -Math.sqrt(gapSq);
+        }
+
+        double moved = movedAxis == 0 ? x : movedAxis == 1 ? y : z;
+        if (moved != 0 && (x == 0 || y == 0 || z == 0)) return Double.NEGATIVE_INFINITY;
+        return 0;
     }
 
     /**
@@ -208,7 +316,9 @@ public class LandingBlock {
         LAND("Land"),
         HIT("Hit"),
         Z_NEO("Z Neo"),
-        ENTER("Enter");
+        ENTER("Enter"),
+        // Last, since servers send modes by index
+        TOUCH("Touch");
 
         public final String displayString;
 
@@ -232,6 +342,7 @@ public class LandingBlock {
                     );
                 case HIT:
                 case ENTER:
+                case TOUCH:
                     return Player.getLatest().getBoundingBox();
                 case LAND:
                 default:

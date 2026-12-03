@@ -24,14 +24,14 @@ public class LandingBlockGuiScreen extends ComponentScreen {
     private LBList lbList;
     private DeletePane deletePane;
 
-    public static List<Vector3D> calculateLBOffsets() {
-        List<Vector3D> returnOffsets = new ArrayList<>();
+    /** Saves this tick's offsets and returns the total offset of each landing block that saved one. */
+    public static List<Double> calculateLBOffsets() {
+        List<Double> totals = new ArrayList<>();
         lbs.forEach(lb -> {
-            Vector3D o = lb.saveOffsetIfInRange();
-            if (o != null)
-                returnOffsets.add(o);
+            if (lb.saveOffsetIfInRange() != null)
+                totals.add(lb.totalOffset);
         });
-        return returnOffsets;
+        return totals;
     }
 
     @Override

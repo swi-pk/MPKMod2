@@ -173,9 +173,8 @@ public class Main implements MPKModule {
                         e -> {
                             Profiler.startSection("calculateLBOffsets");
                             LandingBlockGuiScreen.calculateLBOffsets()
-                                    .forEach(offset -> {
+                                    .forEach(total -> {
                                         if (mainGUI == null) return;
-                                        double total = LandingBlock.totalOffset(offset);
                                         mainGUI.postMessage(
                                                 "offset",
                                                 MathUtil.formatDecimals(total, 5, false),
