@@ -84,9 +84,11 @@ public class LandingBlock {
 
         Vector3D offset = boundingBox.distanceTo(playerBB).mult(-1D);
         if (offset.getX() <= -0.3F || offset.getZ() <= -0.3F) return null;
-        // Landing blocks not set by the player (e.g. by a server) are calculated on first landing
-        if (!wallsCalculated) calculateWalls();
-        offset = applyWalls(offset, playerBB);
+        if (landingMode.usesWalls()) {
+            // Landing blocks not set by the player (e.g. by a server) are calculated on first landing
+            if (!wallsCalculated) calculateWalls();
+            offset = applyWalls(offset, playerBB);
+        }
 
         return save(offset, totalOffset(offset));
     }
@@ -203,16 +205,20 @@ public class LandingBlock {
      * Call when the landing block is set or edited.
      */
     public void calculateWalls() {
+        wallsCalculated = true;
+        if (!landingMode.usesWalls()) {
+            wallMinX = wallMaxX = wallMinZ = wallMaxZ = 0;
+            return;
+        }
         BoundingBox3D playerBB = Player.getLatest() == null ? null : Player.getLatest().getBoundingBox();
         double height = playerBB == null ? PLAYER_HEIGHT : playerBB.maxY() - playerBB.minY();
         double width = playerBB == null ? PLAYER_WIDTH : playerBB.maxX() - playerBB.minX();
-        double surfaceY = landingMode == LandingMode.ENTER ? boundingBox.minY() : boundingBox.maxY();
+        double surfaceY = boundingBox.maxY();
 
         wallMinX = wallAdjust(true, true, surfaceY, height, width);
         wallMaxX = wallAdjust(true, false, surfaceY, height, width);
         wallMinZ = wallAdjust(false, true, surfaceY, height, width);
         wallMaxZ = wallAdjust(false, false, surfaceY, height, width);
-        wallsCalculated = true;
     }
 
     private Vector3D applyWalls(Vector3D offset, BoundingBox3D playerBB) {
@@ -348,6 +354,11 @@ public class LandingBlock {
                 default:
                     return Player.getLatest().getLastBoundingBox();
             }
+        }
+
+        /** Whether the whole hitbox has to land on the block, so walls next to it matter. */
+        public boolean usesWalls() {
+            return this == LAND || this == HIT || this == Z_NEO;
         }
 
         public LandingMode getNext() {
