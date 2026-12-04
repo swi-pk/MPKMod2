@@ -2,6 +2,7 @@ package io.github.kurrycat.mpkmod.gui.components;
 
 import io.github.kurrycat.mpkmod.compatibility.MCClasses.FontRenderer;
 import io.github.kurrycat.mpkmod.compatibility.MCClasses.InputConstants;
+import io.github.kurrycat.mpkmod.compatibility.MCClasses.Minecraft;
 import io.github.kurrycat.mpkmod.compatibility.MCClasses.Renderer2D;
 import io.github.kurrycat.mpkmod.gui.interfaces.KeyInputListener;
 import io.github.kurrycat.mpkmod.gui.interfaces.MouseInputListener;
@@ -31,6 +32,10 @@ public class InputField extends Component implements KeyInputListener, MouseInpu
     private int highlightStart = 0;
     private int highlightEnd = 0;
     private String customFilter = null;
+    // Longest content that can be typed, -1 for no limit
+    public int maxLength = -1;
+    // Text can still be selected and copied, but not changed
+    public boolean readOnly = false;
 
     public InputField(Vector2D pos, double width) {
         this("", pos, width, false);
@@ -122,7 +127,11 @@ public class InputField extends Component implements KeyInputListener, MouseInpu
         if (!isFocused) return false;
         boolean inputPerformed = true;
 
-        if (isCharTyped && String.valueOf((char) keyCode).matches(getFilter())) {
+        if (!isCharTyped && (modifiers & 2) != 0 && handleShortcut(keyCode)) return true;
+
+        if (readOnly && (isCharTyped || keyCode == InputConstants.KEY_BACKSPACE || keyCode == InputConstants.KEY_DELETE)) {
+            return true;
+        } else if (isCharTyped && String.valueOf((char) keyCode).matches(getFilter())) {
             typeContentAtCursor(Character.toString((char) keyCode));
         } else {
             switch (keyCode) {
@@ -164,6 +173,28 @@ public class InputField extends Component implements KeyInputListener, MouseInpu
         return true;
     }
 
+    /** Ctrl+A, Ctrl+C and Ctrl+X, returns whether the key was one of them. */
+    private boolean handleShortcut(int keyCode) {
+        switch (keyCode) {
+            case InputConstants.KEY_A:
+                cursorPos = 0;
+                highlightStart = 0;
+                highlightEnd = content.length();
+                return true;
+            case InputConstants.KEY_C:
+            case InputConstants.KEY_X:
+                if (highlightStart == highlightEnd) return true;
+                Minecraft.copyToClipboard(content.substring(highlightStart, highlightEnd));
+                if (keyCode == InputConstants.KEY_X && !readOnly) {
+                    deleteSelection();
+                    cursorPos = highlightEnd = highlightStart;
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private String getFilter() {
         if (customFilter != null) {
             return customFilter;
@@ -177,7 +208,9 @@ public class InputField extends Component implements KeyInputListener, MouseInpu
     }
 
     public void typeContentAtCursor(String c) {
-        updateContent(content.substring(0, highlightStart) + c + content.substring(highlightEnd));
+        String newContent = content.substring(0, highlightStart) + c + content.substring(highlightEnd);
+        if (maxLength >= 0 && newContent.length() > maxLength) return;
+        updateContent(newContent);
         cursorPos = highlightStart + c.length();
         highlightStart = highlightEnd = cursorPos;
     }

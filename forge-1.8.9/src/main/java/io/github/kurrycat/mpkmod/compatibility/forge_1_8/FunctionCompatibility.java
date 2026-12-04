@@ -22,6 +22,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.BlockPos;
+import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
@@ -377,6 +378,25 @@ public class FunctionCompatibility implements FunctionHolder,
         StringSelection selection = new StringSelection(content);
         Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
         clipboard.setContents(selection, selection);
+    }
+
+    @Override
+    public void sendChatMessage(String message) {
+        EntityPlayerSP player = Minecraft.getMinecraft().thePlayer;
+        if (player != null) player.sendChatMessage(message);
+    }
+
+    @Override
+    public void displayChatMessage(String message) {
+        EntityPlayerSP player = Minecraft.getMinecraft().thePlayer;
+        if (player != null) player.addChatMessage(new ChatComponentText(message));
+    }
+
+    @Override
+    public Player.PosAndAngle getPosAndAngle() {
+        EntityPlayerSP player = Minecraft.getMinecraft().thePlayer;
+        if (player == null) return null;
+        return new Player.PosAndAngle(new Vector3D(player.posX, player.posY, player.posZ), player.rotationYaw, player.rotationPitch);
     }
 
     public boolean isF3Enabled() {

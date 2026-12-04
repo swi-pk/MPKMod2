@@ -10,6 +10,7 @@ import io.github.kurrycat.mpkmod.gui.components.Component;
 import io.github.kurrycat.mpkmod.gui.components.InputHistory;
 import io.github.kurrycat.mpkmod.gui.infovars.InfoString;
 import io.github.kurrycat.mpkmod.gui.infovars.InfoTree;
+import io.github.kurrycat.mpkmod.gui.screens.CoordinatesGuiScreen;
 import io.github.kurrycat.mpkmod.gui.screens.LandingBlockGuiScreen;
 import io.github.kurrycat.mpkmod.gui.screens.main_gui.LabelConfiguration;
 import io.github.kurrycat.mpkmod.gui.screens.main_gui.MainGuiScreen;
@@ -70,6 +71,9 @@ public class Main implements MPKModule {
         API.registerGUIScreen("options_gui", new OptionsGuiScreen());
 
         API.registerKeyBinding("togglesprint", Minecraft::toggleSprint);
+
+        API.registerKeyBinding("copy_coords", CoordinatesGuiScreen::copyCurrent);
+        API.registerGUIScreen("coords_gui", new CoordinatesGuiScreen());
     }
 
     @Override

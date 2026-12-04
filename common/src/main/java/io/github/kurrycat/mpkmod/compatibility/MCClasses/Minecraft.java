@@ -100,6 +100,19 @@ public class Minecraft {
         Interface.get().ifPresent(i -> i.copyToClipboard(str));
     }
 
+    public static void sendChatMessage(String message) {
+        Interface.get().ifPresent(i -> i.sendChatMessage(message));
+    }
+
+    public static void displayChatMessage(String message) {
+        Interface.get().ifPresent(i -> i.displayChatMessage(message));
+    }
+
+    /** The player's position and rotation right now, or null outside a world. */
+    public static Player.PosAndAngle getPosAndAngle() {
+        return Interface.get().map(Interface::getPosAndAngle).orElse(null);
+    }
+
     public static boolean setInputs(TickInput inputs) {
         return setInputs(inputs.getYaw(), true,
                 inputs.getPitch(), true,
@@ -174,5 +187,17 @@ public class Minecraft {
         void sendPacket(MPKPacket packet);
 
         Player.KeyInput getKeyInput();
+
+        /** Sends a chat message or command to the server, as if typed. */
+        default void sendChatMessage(String message) {
+        }
+
+        /** Shows a message only in your own chat. */
+        default void displayChatMessage(String message) {
+        }
+
+        default Player.PosAndAngle getPosAndAngle() {
+            return null;
+        }
     }
 }
