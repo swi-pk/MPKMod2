@@ -76,6 +76,16 @@ public class BuiltInStratsTest {
     }
 
     @Test
+    void markWithBackwardsWalkBeforeJump() {
+        assertEquals("2t Mark", match("S:G", "S:G", "D:J", "D:A", "WD:A"));
+        assertEquals("1t Mark", match("S:G", "A:J", "WA:A"));
+        // Pressing the strafe key before letting go of S
+        assertEquals("1t Mark", match("S:G", "SD:G", "D:G", "D:J", "WD:A"));
+        assertEquals("1t Mark", match("S:G", "SA:G", "A:J", "WA:A"));
+        assertEquals("Strafejam 2t", match("S:G", "D:J", "WD:A", "W:A"));
+    }
+
+    @Test
     void pessiMark() {
         // Only the strafe-only ticks before W count
         assertEquals("Max Pessi 1t Mark", match(":J", "D:A", "WD:A"));

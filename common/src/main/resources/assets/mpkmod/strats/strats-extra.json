@@ -5,6 +5,14 @@
     },
     "timingEntries": [{
       "min": 0,
+      "inputs": "S",
+      "groundState": "GROUNDED"
+    }, {
+      "min": 0,
+      "inputs": "SD",
+      "groundState": "GROUNDED"
+    }, {
+      "min": 0,
       "inputs": "D",
       "groundState": "GROUNDED"
     }, {
@@ -26,6 +34,14 @@
       "default": "{a}t Mark Run {r}t"
     },
     "timingEntries": [{
+      "min": 0,
+      "inputs": "S",
+      "groundState": "GROUNDED"
+    }, {
+      "min": 0,
+      "inputs": "SD",
+      "groundState": "GROUNDED"
+    }, {
       "min": 0,
       "inputs": "D",
       "groundState": "GROUNDED"
@@ -83,6 +99,14 @@
       "s_ms": " ({s_ms}ms)"
     },
     "timingEntries": [{
+      "min": 0,
+      "inputs": "S",
+      "groundState": "GROUNDED"
+    }, {
+      "min": 0,
+      "inputs": "SD",
+      "groundState": "GROUNDED"
+    }, {
       "min": 0,
       "inputs": "D",
       "groundState": "GROUNDED"
