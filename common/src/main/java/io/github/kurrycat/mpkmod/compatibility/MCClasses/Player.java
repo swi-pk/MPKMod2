@@ -59,6 +59,12 @@ public class Player {
     public int sidestep = -1;
     public boolean wadStart = false;
     public boolean flying = false;
+    public int runtime = 0;
+    public int runCounter = 0;
+    public int waittime = 0;
+    public int waitCounter = 0;
+    // Runtime and waittime only count once you've pressed a key
+    public boolean hasInputted = false;
 
     @InfoString.Getter
     public static LandingBlock getLatestLB() {
@@ -222,6 +228,51 @@ public class Player {
         return lastTiming;
     }
 
+    /** Ground ticks with movement keys held before the last jump, counts up while running. */
+    @InfoString.Getter
+    public int getRuntime() {
+        return runtime;
+    }
+
+    /** Ground ticks without any keys pressed, shown once you press a key or leave the ground. */
+    @InfoString.Getter
+    public int getWaittime() {
+        return waittime;
+    }
+
+    /** Sets runtime and waittime back to 0, they start counting again at the next key press. */
+    public static void resetRunAndWait() {
+        Player p = getLatest();
+        if (p == null) return;
+        p.resetRunAndWaitFields();
+        updateDisplayInstance();
+    }
+
+    void resetRunAndWaitFields() {
+        runtime = runCounter = waittime = waitCounter = 0;
+        hasInputted = false;
+    }
+
+    /** Updates runtime and waittime from the previous tick, the landing tick itself never counts. */
+    void updateRunAndWait(Player prev) {
+        boolean moving = keyInput.forward || keyInput.left || keyInput.back || keyInput.right;
+        boolean anyInput = moving || keyInput.jump || keyInput.sneak;
+        hasInputted = prev.hasInputted || anyInput;
+        runtime = prev.runtime;
+        waittime = prev.waittime;
+        runCounter = 0;
+        waitCounter = 0;
+        if (!hasInputted) return;
+
+        if (onGround && prev.onGround && moving && !keyInput.jump) {
+            runCounter = prev.runCounter + 1;
+            runtime = runCounter;
+        }
+
+        if (onGround && prev.onGround && !anyInput) waitCounter = prev.waitCounter + 1;
+        else if (prev.waitCounter > 0) waittime = prev.waitCounter;
+    }
+
     @InfoString.Getter
     public int getGrinds() {
         return grinds;
@@ -241,6 +292,8 @@ public class Player {
         if (prev.onGround && !onGround) airtime = 1;
 
         landTick = (!prev.onGround && onGround);
+
+        updateRunAndWait(prev);
 
         jumpCooldown = prev.jumpCooldown;
         if (keyInput.jump) {

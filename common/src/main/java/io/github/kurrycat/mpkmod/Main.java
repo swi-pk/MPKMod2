@@ -24,6 +24,7 @@ import io.github.kurrycat.mpkmod.util.BoundingBox3D;
 import io.github.kurrycat.mpkmod.util.ColorUtil;
 import io.github.kurrycat.mpkmod.util.ItrUtil;
 import io.github.kurrycat.mpkmod.util.MathUtil;
+import io.github.kurrycat.mpkmod.util.Mouse;
 import io.github.kurrycat.mpkmod.util.Vector2D;
 import io.github.kurrycat.mpkmod.util.Vector3D;
 
@@ -132,6 +133,8 @@ public class Main implements MPKModule {
                 new EventAPI.EventListener<OnMouseInputEvent>(e -> {
                     if (e.dx != 0 || e.dy != 0)
                         mouseMovements.add(new Vector2D(e.dx, e.dy));
+                    if (e.button == Mouse.Button.RIGHT && e.state == Mouse.State.DOWN)
+                        Player.resetRunAndWait();
                 }, Event.EventType.MOUSE_INPUT)
         );
 
