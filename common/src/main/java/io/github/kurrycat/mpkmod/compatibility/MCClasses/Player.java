@@ -66,6 +66,17 @@ public class Player {
     public int waitCounter = 0;
     // Runtime and waittime only count once you've pressed a key
     public boolean hasInputted = false;
+    // Only set by versions that support it, see attemptedMove
+    public MoveInput moveInput = null;
+
+    // Set by landing blocks in Touch mode
+    public static Touch touch = null;
+
+    /** The last hit or closest miss of a landing block in Touch mode. */
+    @InfoString.Getter
+    public static Touch getTouch() {
+        return touch;
+    }
 
     // Set by landing blocks in Takeoff mode
     public static Takeoff takeoff = null;
@@ -443,6 +454,38 @@ public class Player {
         }
     }
 
+    public Player setMoveInput(MoveInput moveInput) {
+        this.moveInput = moveInput;
+        return this;
+    }
+
+    /**
+     * How far Minecraft tried to move you this tick on X and Z, before any block stopped you.
+     * Null if unknown. Wrong on ice, in water or webs, on ladders etc., so compare it to an axis that wasn't stopped.
+     */
+    public Vector3D attemptedMove(Player prev) {
+        if (moveInput == null || prev.moveInput == null || prev.motion == null || trueYaw == null) return null;
+        double x = Math.abs(prev.motion.getX()) < 0.005 ? 0 : prev.motion.getX();
+        double z = Math.abs(prev.motion.getZ()) < 0.005 ? 0 : prev.motion.getZ();
+        double sin = Math.sin(Math.toRadians(trueYaw)), cos = Math.cos(Math.toRadians(trueYaw));
+
+        if (jumpTick && sprinting) {
+            x -= sin * 0.2;
+            z += cos * 0.2;
+        }
+
+        // The air value is set at the end of each tick for the next one
+        double accel = prev.onGround ? moveInput.groundAccel : prev.moveInput.airAccel;
+        double strafe = moveInput.strafe, forward = moveInput.forward;
+        double lengthSq = strafe * strafe + forward * forward;
+        if (lengthSq >= 1e-4) {
+            accel /= Math.max(1, Math.sqrt(lengthSq));
+            x += accel * (strafe * cos - forward * sin);
+            z += accel * (forward * cos + strafe * sin);
+        }
+        return new Vector3D(x, 0, z);
+    }
+
     public Player getPrevious() {
         int i = tickHistory.indexOf(this);
         if (i <= 0) return null;
@@ -530,6 +573,45 @@ public class Player {
                     lastChainedBlips + ", " +
                     pos.formatDecimals(decimals, keepZeros) +
                     "]";
+        }
+    }
+
+    /** Movement keys after Minecraft's own adjustments, and how fast they accelerate you. */
+    public static class MoveInput {
+        public final float strafe, forward, groundAccel, airAccel;
+
+        public MoveInput(float strafe, float forward, float groundAccel, float airAccel) {
+            this.strafe = strafe;
+            this.forward = forward;
+            this.groundAccel = groundAccel;
+            this.airAccel = airAccel;
+        }
+    }
+
+    @InfoString.DataClass
+    public static class Touch implements FormatDecimals {
+        // Same as the offset message: the smaller of edge and depth on a hit, the gap (negative) on a miss
+        @InfoString.Field
+        public final double total;
+        // How far the hitbox reached past the edge of the side it hit
+        @InfoString.Field
+        public final Double edge;
+        // How far into the side you would have moved that tick
+        @InfoString.Field
+        public final Double depth;
+        // X, Y or Z
+        @InfoString.Field
+        public final String side;
+
+        public Touch(double total, Double edge, Double depth, String side) {
+            this.total = total;
+            this.edge = edge;
+            this.depth = depth;
+            this.side = side;
+        }
+
+        public String formatDecimals(int decimals, boolean keepZeros) {
+            return MathUtil.formatDecimals(total, decimals, keepZeros);
         }
     }
 

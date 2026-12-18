@@ -11,6 +11,7 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 @InfoString.DataClass
@@ -78,7 +79,9 @@ public class LandingBlock {
             BoundingBox3D playerBB = landingMode.getPlayerBB();
             if (playerBB == null) return null;
             Player before = Player.getBeforeLatest();
-            Vector3D closest = updateTouch(before == null ? null : before.getBoundingBox(), playerBB);
+            Vector3D closest = before == null
+                    ? updateTouch(null, playerBB, () -> null)
+                    : updateTouch(before.getBoundingBox(), playerBB, () -> Player.getLatest().attemptedMove(before));
             return closest == null ? null : save(closest, touchBestTotal);
         }
         if (landingMode == LandingMode.TAKEOFF) {
@@ -174,8 +177,9 @@ public class LandingBlock {
      * Touch mode, called every tick with the hitbox before and after the tick. Returns a hit on the tick
      * it happens, or the closest miss of each approach once the player stops getting closer, so
      * overshooting or walking past doesn't overwrite it. Otherwise null. The value is in touchBestTotal.
+     * attemptedMove is only asked for on a hit and may return null.
      */
-    Vector3D updateTouch(BoundingBox3D lastBB, BoundingBox3D playerBB) {
+    Vector3D updateTouch(BoundingBox3D lastBB, BoundingBox3D playerBB, Supplier<Vector3D> attemptedMove) {
         if (lastBB == null) lastBB = playerBB;
         // Minecraft moves Y, then X, then Z, so check the hitbox after each step
         Vector3D afterY = overlaps(playerBB, lastBB, lastBB);
@@ -184,14 +188,15 @@ public class LandingBlock {
         Vector3D overlaps = afterY;
         double total = touchValue(afterY, 1);
         double x = touchValue(afterX, 0), z = touchValue(afterZ, 2);
-        if (x > total) { total = x; overlaps = afterX; }
-        if (z > total) { total = z; overlaps = afterZ; }
+        int axis = 1;
+        if (x > total) { total = x; overlaps = afterX; axis = 0; }
+        if (z > total) { total = z; overlaps = afterZ; axis = 2; }
 
         if (total <= -0.3) {
             // Left the range right after getting closest
             boolean approaching = touchState == TouchState.APPROACHING;
             touchState = TouchState.OUT;
-            return approaching ? touchBest : null;
+            return approaching ? recordMiss() : null;
         }
         boolean hit = total >= 0;
 
@@ -199,7 +204,7 @@ public class LandingBlock {
             case APPROACHING:
                 if (hit || total > touchBestTotal) break;
                 touchState = TouchState.RECORDED;
-                return touchBest;
+                return recordMiss();
             case RECORDED:
                 // Getting closer than a recorded miss is a new approach, a recorded hit stays until moving away
                 if (touchBestTotal < 0 && total > touchBestTotal + EPS) break;
@@ -220,7 +225,31 @@ public class LandingBlock {
         touchBest = overlaps;
         touchBestTotal = total;
         touchState = hit ? TouchState.RECORDED : TouchState.APPROACHING;
-        return hit ? touchBest : null;
+        if (!hit) return null;
+
+        double edge = axis == 0 ? overlaps.getZ() : axis == 2 ? overlaps.getX() : Math.min(overlaps.getX(), overlaps.getZ());
+        Double depth = axis == 1 ? null : touchDepth(axis == 0, lastBB, playerBB, attemptedMove.get());
+        touchBestTotal = depth == null ? edge : Math.min(edge, depth);
+        Player.touch = new Player.Touch(touchBestTotal, edge, depth, axis == 0 ? "X" : axis == 1 ? "Y" : "Z");
+        return touchBest;
+    }
+
+    private Vector3D recordMiss() {
+        Player.touch = new Player.Touch(touchBestTotal, null, null, null);
+        return touchBest;
+    }
+
+    /** How far into the side you would have moved this tick, null if the attempted movement isn't reliable. */
+    private Double touchDepth(boolean xSide, BoundingBox3D lastBB, BoundingBox3D playerBB, Vector3D attempted) {
+        if (attempted == null) return null;
+        double missingX = attempted.getX() - (playerBB.minX() - lastBB.minX());
+        double missingZ = attempted.getZ() - (playerBB.minZ() - lastBB.minZ());
+        // The axis that wasn't stopped has to match, otherwise something else moved you
+        if (Math.abs(xSide ? missingZ : missingX) > 1e-4) return null;
+
+        boolean towardsMax = xSide ? boundingBox.midX() > playerBB.midX() : boundingBox.midZ() > playerBB.midZ();
+        double missing = xSide ? missingX : missingZ;
+        return Math.max(0, towardsMax ? missing : -missing);
     }
 
     /** Overlaps with the landing block of a hitbox taking each axis from the given box. */

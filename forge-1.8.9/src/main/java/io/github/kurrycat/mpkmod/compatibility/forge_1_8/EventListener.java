@@ -166,7 +166,11 @@ public class EventListener {
                     .setKeyMSList(timeQueue.copy());
 
             if (cameraEntity instanceof EntityPlayer) {
-                mpkPlayer.setFlying(((EntityPlayer) cameraEntity).capabilities.isFlying);
+                EntityPlayer player = (EntityPlayer) cameraEntity;
+                mpkPlayer.setFlying(player.capabilities.isFlying);
+                // On normal blocks the ground acceleration is the walk speed
+                mpkPlayer.setMoveInput(new Player.MoveInput(
+                        player.moveStrafing, player.moveForward, player.getAIMoveSpeed(), player.jumpMovementFactor));
             }
 
             mpkPlayer.buildAndSave();

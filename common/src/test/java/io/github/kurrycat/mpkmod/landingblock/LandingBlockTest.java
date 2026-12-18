@@ -1,5 +1,6 @@
 package io.github.kurrycat.mpkmod.landingblock;
 
+import io.github.kurrycat.mpkmod.compatibility.MCClasses.Player;
 import io.github.kurrycat.mpkmod.util.BoundingBox3D;
 import io.github.kurrycat.mpkmod.util.Vector3D;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class LandingBlockTest {
@@ -80,7 +83,7 @@ public class LandingBlockTest {
         List<Double> recorded = new ArrayList<>();
         BoundingBox3D last = null;
         for (BoundingBox3D bb : ticks) {
-            Vector3D closest = lb.updateTouch(last, bb);
+            Vector3D closest = lb.updateTouch(last, bb, () -> null);
             recorded.add(closest == null ? null : Math.round(lb.touchBestTotal * 1e6) / 1e6);
             last = bb;
         }
@@ -101,13 +104,13 @@ public class LandingBlockTest {
 
     @Test
     void touchRecordsWalkingIntoTheSideOnce() {
-        assertEquals(Arrays.asList(null, 0.0, null, null, null), touchX(-0.2, 0, 0, 0, 0));
+        assertEquals(Arrays.asList(null, 0.6, null, null, null), touchX(-0.2, 0, 0, 0, 0));
     }
 
     @Test
     void touchCountsANewApproachAfterMovingAway() {
         // Backing off less than 0.01 isn't a new approach, more than that is
-        assertEquals(Arrays.asList(0.0, null, null, null, null, null, -0.02),
+        assertEquals(Arrays.asList(0.6, null, null, null, null, null, -0.02),
                 touchX(0, 0, -0.005, -0.05, -0.04, -0.02, -0.02));
     }
 
@@ -119,7 +122,7 @@ public class LandingBlockTest {
     @Test
     void touchCountsHittingTheXSideBeforeZSlidesPast() {
         // Overlapping the side by 0.05 on Z, X is stopped at the side, then Z moves past the end
-        assertEquals(Arrays.asList(null, 0.0), touch(player(-0.65, 0, 0.95), player(-0.6, 0, 1.25)));
+        assertEquals(Arrays.asList(null, 0.05), touch(player(-0.65, 0, 0.95), player(-0.6, 0, 1.25)));
     }
 
     @Test
@@ -131,7 +134,60 @@ public class LandingBlockTest {
 
     @Test
     void touchCountsLandingOnTop() {
-        assertEquals(Arrays.asList(null, 0.0), touch(player(0.7, 1.1, 0.2), player(0.7, 1, 0.2)));
+        assertEquals(Arrays.asList(null, 0.3), touch(player(0.7, 1.1, 0.2), player(0.7, 1, 0.2)));
+    }
+
+    /** One tick of movement ending in a hit, returns the recorded touch. */
+    private static Player.Touch hit(BoundingBox3D from, BoundingBox3D to, Vector3D attempted) {
+        LandingBlock lb = new LandingBlock(new BoundingBox3D(new Vector3D(0, 0, 0), new Vector3D(1, 1, 1)), LandingBlock.LandingMode.TOUCH);
+        assertNotNull(lb.updateTouch(from, to, () -> attempted));
+        assertEquals(Player.touch.total, lb.touchBestTotal);
+        return Player.touch;
+    }
+
+    @Test
+    void touchOnTheXSideUsesZBeforeItMoved() {
+        // 0.05 past the edge, would have gone 0.2 into the side
+        Player.Touch touch = hit(player(-0.65, 0, 0.95), player(-0.6, 0, 1.25), new Vector3D(0.25, 0, 0.3));
+        assertEquals("X", touch.side);
+        assertEquals(0.05, touch.edge, DELTA);
+        assertEquals(0.2, touch.depth, DELTA);
+        assertEquals(0.05, touch.total, DELTA);
+    }
+
+    @Test
+    void touchOnTheZSideUsesXAfterItMoved() {
+        // X carried you 0.08 past the edge first, but you only went 0.01 into the side
+        Player.Touch touch = hit(player(1.05, 0, -0.75), player(0.92, 0, -0.6), new Vector3D(-0.13, 0, 0.16));
+        assertEquals("Z", touch.side);
+        assertEquals(0.08, touch.edge, DELTA);
+        assertEquals(0.01, touch.depth, DELTA);
+        assertEquals(0.01, touch.total, DELTA);
+    }
+
+    @Test
+    void touchFallsBackToTheEdgeWhenTheMovementDoesNotFit() {
+        // X moved by -0.13, not -0.05
+        Player.Touch touch = hit(player(1.05, 0, -0.75), player(0.92, 0, -0.6), new Vector3D(-0.05, 0, 0.16));
+        assertNull(touch.depth);
+        assertEquals(0.08, touch.total, DELTA);
+    }
+
+    @Test
+    void attemptedMoveMatchesSprintJumpSpeeds() {
+        // Facing +Z, holding W
+        Player.KeyInput w = new Player.KeyInput(true, false, false, false, true, false, false);
+        Player.MoveInput input = new Player.MoveInput(0, 0.98F, 0.13F, 0.026F);
+        Player prev = new Player().setKeyInput(w).setMotion(new Vector3D(0.004, 0, 0.1)).setOnGround(true).setMoveInput(input);
+        Player ground = new Player().setKeyInput(w).setRotation(0F, 0F).setSprinting(true).setMoveInput(input);
+        // Speeds below 0.005 are dropped
+        assertEquals(0, ground.attemptedMove(prev).getX(), 1e-6);
+        assertEquals(0.1 + 0.1274, ground.attemptedMove(prev).getZ(), 1e-6);
+        ground.jumpTick = true;
+        assertEquals(0.1 + 0.2 + 0.1274, ground.attemptedMove(prev).getZ(), 1e-6);
+        ground.jumpTick = false;
+        prev.setOnGround(false);
+        assertEquals(0.1 + 0.02548, ground.attemptedMove(prev).getZ(), 1e-6);
     }
 
     @Test
