@@ -67,6 +67,15 @@ public class Player {
     // Runtime and waittime only count once you've pressed a key
     public boolean hasInputted = false;
 
+    // Set by landing blocks in Takeoff mode
+    public static Takeoff takeoff = null;
+
+    /** The last jump from a landing block in Takeoff mode, or the last time you ran off it. */
+    @InfoString.Getter
+    public static Takeoff getTakeoff() {
+        return takeoff;
+    }
+
     @InfoString.Getter
     public static LandingBlock getLatestLB() {
         return LandingBlockGuiScreen.lbs.stream()
@@ -520,6 +529,34 @@ public class Player {
                     chainedBlips + ", " +
                     lastChainedBlips + ", " +
                     pos.formatDecimals(decimals, keepZeros) +
+                    "]";
+        }
+    }
+
+    @InfoString.DataClass
+    public static class Takeoff implements FormatDecimals {
+        // How much further out you could have been, negative if you ran off
+        @InfoString.Field
+        public final double x;
+        @InfoString.Field
+        public final double z;
+        @InfoString.Field
+        public final double total;
+        // How far the hitbox was past the edge when jumping, negative if still over the block, null if you ran off
+        @InfoString.Field
+        public final Double distance;
+
+        public Takeoff(Vector3D offset, double total, Double distance) {
+            this.x = offset.getX();
+            this.z = offset.getZ();
+            this.total = total;
+            this.distance = distance;
+        }
+
+        public String formatDecimals(int decimals, boolean keepZeros) {
+            return "[" +
+                    MathUtil.formatDecimals(x, decimals, keepZeros) + ", " +
+                    MathUtil.formatDecimals(z, decimals, keepZeros) +
                     "]";
         }
     }

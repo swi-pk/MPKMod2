@@ -81,6 +81,13 @@ public class LandingBlock {
             Vector3D closest = updateTouch(before == null ? null : before.getBoundingBox(), playerBB);
             return closest == null ? null : save(closest, touchBestTotal);
         }
+        if (landingMode == LandingMode.TAKEOFF) {
+            List<Player> ticks = Player.tickHistory;
+            int n = ticks.size();
+            if (n < 4) return null;
+            Vector3D takeoff = takeoffOffset(ticks.get(n - 4), ticks.get(n - 3), ticks.get(n - 2), ticks.get(n - 1));
+            return takeoff == null ? null : save(takeoff, totalOffset(takeoff));
+        }
 
         if (!isTryingToLandOn()) return null;
         BoundingBox3D playerBB = landingMode.getPlayerBB();
@@ -103,16 +110,64 @@ public class LandingBlock {
             offsets.remove(0);
 
         totalOffset = total;
-        if (pb == null || totalOffset > pbTotalOffset) {
+        if (pb == null || isBetter(totalOffset, pbTotalOffset)) {
             pb = offset;
             pbTotalOffset = totalOffset;
         }
-        if (pbX == null || offset.getX() > pbX.getX()) pbX = offset;
-        if (pbZ == null || offset.getZ() > pbZ.getZ()) pbZ = offset;
+        if (pbX == null || isBetter(offset.getX(), pbX.getX())) pbX = offset;
+        if (pbZ == null || isBetter(offset.getZ(), pbZ.getZ())) pbZ = offset;
 
         lastTimeOffsetSaved = API.tickTime;
 
         return offset.copy();
+    }
+
+    /** Takeoff: the least room left without running off is best. Other modes: the most. */
+    boolean isBetter(double offset, double best) {
+        if (landingMode == LandingMode.TAKEOFF && offset >= 0 && best >= 0) return offset < best;
+        return offset > best;
+    }
+
+    /**
+     * Takeoff mode: how much further out you could have jumped. Minecraft looks for ground before moving
+     * sideways, so the last ground tick only has to start over the block and may end past the edge.
+     * Negative when you ran off and pressed jump one tick too late, otherwise null. Takes the last 4 ticks.
+     */
+    Vector3D takeoffOffset(Player first, Player second, Player third, Player latest) {
+        // Both cases: the hitbox at the start of the tick that needed ground
+        BoundingBox3D startBB = second.getBoundingBox();
+
+        if (latest.jumpTick) {
+            if (!isStandingOnTop(third)) return null;
+            Vector3D offset = openOffset(startBB);
+            // Another block held you
+            if (totalOffset(offset) < 0) return null;
+            double distance = -totalOffset(openOffset(third.getBoundingBox()));
+            Player.takeoff = new Player.Takeoff(offset, totalOffset(offset), distance);
+            return offset;
+        }
+
+        boolean pressedJump = latest.keyInput.jump && !third.keyInput.jump;
+        if (!pressedJump || third.onGround || !isStandingOnTop(second)) return null;
+        // Ran off another block
+        if (totalOffset(openOffset(first.getBoundingBox())) < 0) return null;
+        Vector3D offset = openOffset(startBB);
+        if (totalOffset(offset) >= 0) return null;
+        Player.takeoff = new Player.Takeoff(offset, totalOffset(offset), null);
+        return offset;
+    }
+
+    private boolean isStandingOnTop(Player player) {
+        return player.onGround && Math.abs(player.getBoundingBox().minY() - boundingBox.maxY()) < EPS;
+    }
+
+    /** Offset from the edges without walls. */
+    private Vector3D openOffset(BoundingBox3D bb) {
+        return new Vector3D(
+                axisOffset(boundingBox.minX(), boundingBox.maxX(), bb.minX(), bb.maxX(), 0, 0),
+                0,
+                axisOffset(boundingBox.minZ(), boundingBox.maxZ(), bb.minZ(), bb.maxZ(), 0, 0)
+        );
     }
 
     /**
@@ -327,8 +382,9 @@ public class LandingBlock {
         HIT("Hit"),
         Z_NEO("Z Neo"),
         ENTER("Enter"),
-        // Last, since servers send modes by index
-        TOUCH("Touch");
+        // New modes go last, since servers send them by index
+        TOUCH("Touch"),
+        TAKEOFF("Takeoff");
 
         public final String displayString;
 
@@ -353,6 +409,7 @@ public class LandingBlock {
                 case HIT:
                 case ENTER:
                 case TOUCH:
+                case TAKEOFF:
                     return Player.getLatest().getBoundingBox();
                 case LAND:
                 default:

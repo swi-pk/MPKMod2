@@ -359,10 +359,14 @@ public class LandingBlockGuiScreen extends ComponentScreen {
             colorButton.setPos(pos.add(size.getX() - size.getX() / 8 - 13, size.getY() / (collapsed ? 2 : 3) - 5.5).round());
             colorButton.render(mouse);
 
-            landingModeButton.setPos(pos.add(size.getX() - size.getX() / 8, size.getY() / 3 * 2 - 5.5).round());
-            landingModeButton.setSize(new Vector2D(size.getX() / 16 + collapseButton.getDisplayedSize().getX(), 11));
+            String mode = landingBlock.landingMode.toString();
+            double collapseWidth = collapseButton.getDisplayedSize().getX();
+            double modeWidth = Math.max(size.getX() / 16 + collapseWidth, FontRenderer.getStringSize(mode).getX() + 4);
+            // Ends where the collapse button ends, longer names extend to the left
+            landingModeButton.setPos(pos.add(size.getX() - size.getX() / 16 + collapseWidth - modeWidth, size.getY() / 3 * 2 - 5.5).round());
+            landingModeButton.setSize(new Vector2D(modeWidth, 11));
             landingModeButton.enabled = !collapsed;
-            landingModeButton.setText(landingBlock.landingMode.toString());
+            landingModeButton.setText(mode);
             if (!collapsed) landingModeButton.render(mouse);
         }
 
