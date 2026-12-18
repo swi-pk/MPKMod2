@@ -63,7 +63,7 @@ public class RunAndWaitTest {
     @Test
     void resetWaitsForTheNextKeyPress() {
         Player p = play("W:G", "W:G", "W:G", ":G", ":G");
-        p.resetRunAndWaitFields();
+        p.resetCounterFields();
         assertEquals(0, p.getRuntime());
         // Standing still after the reset doesn't count as waiting
         Player next = new Player().setKeyInput(new Player.KeyInput()).setOnGround(true);

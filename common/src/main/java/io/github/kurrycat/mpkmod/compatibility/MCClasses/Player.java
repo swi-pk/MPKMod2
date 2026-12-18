@@ -49,7 +49,8 @@ public class Player {
     public int airtime = 0;
     public Float last45 = null;
     public int grinds = 0;
-    public boolean grindTick = false;
+    // Whether this attempt already had a grind
+    public boolean grindStarted = false;
     public int jumpCooldown = 0;
     public boolean jumpTick = false;
     public boolean landTick = false;
@@ -240,17 +241,17 @@ public class Player {
         return waittime;
     }
 
-    /** Sets runtime and waittime back to 0, they start counting again at the next key press. */
-    public static void resetRunAndWait() {
+    /** Sets runtime, waittime and grinds back to 0, the first two start counting again at the next key press. */
+    public static void resetCounters() {
         Player p = getLatest();
         if (p == null) return;
-        p.resetRunAndWaitFields();
+        p.resetCounterFields();
         updateDisplayInstance();
     }
 
-    void resetRunAndWaitFields() {
-        runtime = runCounter = waittime = waitCounter = 0;
-        hasInputted = false;
+    void resetCounterFields() {
+        runtime = runCounter = waittime = waitCounter = grinds = 0;
+        hasInputted = grindStarted = false;
     }
 
     /** Updates runtime and waittime from the previous tick, the landing tick itself never counts. */
@@ -273,9 +274,25 @@ public class Player {
         else if (prev.waitCounter > 0) waittime = prev.waitCounter;
     }
 
+    /** Jumps stopped by a ceiling this attempt, shown until the first normal jump of the next one. */
     @InfoString.Getter
     public int getGrinds() {
         return grinds;
+    }
+
+    /** Standing on the ground without movement keys ends the attempt. */
+    void updateGrinds(Player prev, boolean stoppedByCeiling) {
+        boolean moving = keyInput.forward || keyInput.left || keyInput.back || keyInput.right;
+        grinds = prev.grinds;
+        grindStarted = prev.grindStarted && (moving || !onGround);
+        if (!jumpTick) return;
+
+        if (stoppedByCeiling) {
+            grinds = grindStarted ? grinds + 1 : 1;
+            grindStarted = true;
+        } else if (!grindStarted) {
+            grinds = 0;
+        }
     }
 
     @SuppressWarnings("UnusedReturnValue")
@@ -344,15 +361,7 @@ public class Player {
         lastTiming = TimingStorage.match(getInputHistory());
 
         //Grinds
-        grinds = prev.grinds;
-        grindTick = jumpTick && pos.getY() == prev.pos.getY() && motion.getY() == (-0.08 * 0.98F);
-
-        if (grindTick) {
-            if (prev.getPrevious().grindTick)
-                grinds++;
-            else
-                grinds = 1;
-        }
+        updateGrinds(prev, pos.getY() == prev.pos.getY() && motion.getY() == (-0.08 * 0.98F));
 
         //Blip
         lastBlip = prev.lastBlip;

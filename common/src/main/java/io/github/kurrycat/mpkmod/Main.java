@@ -134,7 +134,7 @@ public class Main implements MPKModule {
                     if (e.dx != 0 || e.dy != 0)
                         mouseMovements.add(new Vector2D(e.dx, e.dy));
                     if (e.button == Mouse.Button.RIGHT && e.state == Mouse.State.DOWN)
-                        Player.resetRunAndWait();
+                        Player.resetCounters();
                 }, Event.EventType.MOUSE_INPUT)
         );
 
