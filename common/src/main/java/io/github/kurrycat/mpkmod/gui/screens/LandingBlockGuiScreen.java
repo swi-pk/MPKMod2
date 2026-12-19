@@ -16,6 +16,7 @@ import io.github.kurrycat.mpkmod.util.*;
 
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -161,6 +162,7 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                 p.first.landingBlock.highlight = true;
 
             components.forEach(c -> c.render(mouse));
+            if (colorPickerItem == null && adjuster == null && p != null) p.first.renderWallInfo(mouse);
             renderColorPicker(mouse);
             if (adjuster != null && !items.contains(adjuster.item)) adjuster = null;
             if (adjuster != null) adjuster.render(mouse);
@@ -254,6 +256,11 @@ public class LandingBlockGuiScreen extends ComponentScreen {
         public Button landingModeButton;
         public Button colorButton;
         public Button adjustButton;
+        /** Next to minX, maxX, minZ and maxZ, in the order of {@link LandingBlock.Side}. */
+        public WallButton[] wallButtons;
+        // What the walls were last calculated for
+        private BoundingBox3D wallsBoundingBox = null;
+        private LandingBlock.LandingMode wallsMode = null;
 
         public LBListItem(ScrollableList<LBListItem> parent, LandingBlock landingBlock) {
             super(parent);
@@ -332,6 +339,13 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                 }
             };
 
+            wallButtons = new WallButton[]{
+                    new WallButton(landingBlock, LandingBlock.Side.MIN_X, minX),
+                    new WallButton(landingBlock, LandingBlock.Side.MAX_X, maxX),
+                    new WallButton(landingBlock, LandingBlock.Side.MIN_Z, minZ),
+                    new WallButton(landingBlock, LandingBlock.Side.MAX_Z, maxZ)
+            };
+
             landingModeButton = new Button("", Vector2D.OFFSCREEN, Vector2D.ZERO, mouseButton -> {
                 if (mouseButton == Mouse.Button.LEFT) {
                     landingBlock.landingMode = landingBlock.landingMode.getNext();
@@ -356,8 +370,31 @@ public class LandingBlockGuiScreen extends ComponentScreen {
             return collapsed ? 21 : 50;
         }
 
+        /** Looks for walls again when the menu was opened or the landing block was changed. */
+        private void updateWalls() {
+            if (landingBlock.boundingBox.equals(wallsBoundingBox) && landingBlock.landingMode == wallsMode) return;
+            wallsBoundingBox = landingBlock.boundingBox.move(0, 0, 0);
+            wallsMode = landingBlock.landingMode;
+            landingBlock.calculateWalls();
+        }
+
+        /** Says what the hovered wall bar means. */
+        private void renderWallInfo(Vector2D mouse) {
+            if (collapsed) return;
+            for (WallButton button : wallButtons) {
+                if (!button.enabled || !button.contains(mouse)) continue;
+                String info = button.getInfo();
+                double width = FontRenderer.getStringSize(info).getX() + 5;
+                // Extends to the left, so it doesn't cover the other buttons
+                Vector2D pos = button.getDisplayedPos().add(button.getDisplayedSize().getX() - width, 13);
+                Renderer2D.drawRectWithEdge(pos, new Vector2D(width, 13), 1, new Color(31, 31, 31), lbListColorItemEdge);
+                FontRenderer.drawString(info, pos.add(3, 3), Color.WHITE, false);
+            }
+        }
+
         public void render(int index, Vector2D pos, Vector2D size, Vector2D mouse) {
             Renderer2D.drawRectWithEdge(pos, size, 1, lbListColorBg, lbListColorItemEdge);
+            updateWalls();
 
             if (collapsed)
                 FontRenderer.drawString(
@@ -369,15 +406,24 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                         Color.WHITE,
                         false
                 );
-            else
+            else {
+                // Leaves room for the wall bars between the second column and the color button
+                double fieldWidth = Math.min(size.getX() / 3, size.getX() * (7 / 8D - 1 / 12D - 2 / 5D) - 13 - 9);
                 for (int i = 0; i < fields.length; i++) {
                     fields[i].setPos(pos.add(
                             size.getX() / 12 + size.getX() / 5 * 2 * (((int) (i / 3))),
                             size.getY() / 4 * (1 + (i % 3)) - fields[i].getDisplayedSize().getY() / 2
                     ));
-                    fields[i].setWidth(size.getX() / 3, false);
+                    fields[i].setWidth(fieldWidth, false);
                     fields[i].render(mouse);
                 }
+            }
+            for (WallButton button : wallButtons) {
+                button.enabled = !collapsed && landingBlock.landingMode.usesWalls();
+                if (!button.enabled) continue;
+                button.setPos(button.field.getDisplayedPos().add(button.field.getDisplayedSize().getX(), button.field.getDisplayedSize().getY() / 2 - 5.5).round());
+                button.render(mouse);
+            }
 
             enabled.setPos(pos.add(size.getX() / 16 - enabled.getDisplayedSize().getX(), size.getY() / 2 - 5.5).round());
             enabled.render(mouse);
@@ -409,7 +455,9 @@ public class LandingBlockGuiScreen extends ComponentScreen {
         }
 
         public boolean handleMouseInput(Mouse.State state, Vector2D mousePos, Mouse.Button button) {
-            return ItrUtil.orMapAll(
+            // Not lazy, since the other elements have to notice clicks outside of them
+            boolean wallClicked = !collapsed && ItrUtil.orMapAll(Arrays.asList(wallButtons), ele -> ele.handleMouseInput(state, mousePos, button));
+            return wallClicked | ItrUtil.orMapAll(
                     collapsed ? ItrUtil.getAllOfType(MouseInputListener.class, enabled, collapseButton, deleteButton, colorButton, landingModeButton) :
                             ItrUtil.getAllOfType(MouseInputListener.class, minX, minY, minZ, maxX, maxY, maxZ, enabled, collapseButton, deleteButton, colorButton, landingModeButton, adjustButton),
                     ele -> ele.handleMouseInput(state, mousePos, button)
@@ -421,6 +469,41 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                     ItrUtil.getAllOfType(KeyInputListener.class, minX, minY, minZ, maxX, maxY, maxZ),
                     ele -> ele.handleKeyInput(keyCode, scanCode, modifiers, isCharTyped)
             );
+        }
+    }
+
+    /** Bar that shows whether there's a wall on one side of a landing block, click to change it. */
+    public static class WallButton extends Button {
+        private static final Color WALL_COLOR = Color.WHITE, NO_WALL_COLOR = new Color(90, 90, 90);
+        // Changed by the player
+        private static final Color ADDED_COLOR = new Color(90, 200, 255), IGNORED_COLOR = new Color(35, 85, 115);
+        private final LandingBlock landingBlock;
+        private final LandingBlock.Side side;
+        private final InputField field;
+
+        WallButton(LandingBlock landingBlock, LandingBlock.Side side, InputField field) {
+            super("", Vector2D.OFFSCREEN, new Vector2D(7, 11), mouseButton -> {
+                if (mouseButton == Mouse.Button.LEFT) landingBlock.toggleWall(side);
+            });
+            this.landingBlock = landingBlock;
+            this.side = side;
+            this.field = field;
+        }
+
+        String getInfo() {
+            if (landingBlock.isWallManual(side)) return landingBlock.hasWall(side) ? "Wall added by you" : "Wall ignored by you";
+            return landingBlock.hasWall(side) ? "Wall detected" : "No wall detected";
+        }
+
+        @Override
+        public void render(Vector2D mouse) {
+            // The button is wider than the bar, so it's easier to click
+            Vector2D pos = getDisplayedPos().add(2, 0);
+            Vector2D size = new Vector2D(2, getDisplayedSize().getY());
+            boolean wall = landingBlock.hasWall(side);
+            Color color = landingBlock.isWallManual(side) ? (wall ? ADDED_COLOR : IGNORED_COLOR) : (wall ? WALL_COLOR : NO_WALL_COLOR);
+            // Bars without a wall light up, the others are bright already
+            Renderer2D.drawRect(pos, size, contains(mouse) && !wall ? color.brighter() : color);
         }
     }
 

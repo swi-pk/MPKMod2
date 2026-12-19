@@ -38,6 +38,18 @@ public class LandingBlockTest {
     }
 
     @Test
+    void manualWallsReplaceDetectedOnes() {
+        assertEquals(-0.5, LandingBlock.applyManualWall(-0.5, null, 0.6));
+        // Detected with a small gap, so adding it by hand keeps that gap
+        assertEquals(-0.5, LandingBlock.applyManualWall(-0.5, true, 0.6));
+        assertEquals(0, LandingBlock.applyManualWall(-0.5, false, 0.6));
+        assertEquals(-0.6, LandingBlock.applyManualWall(0, true, 0.6));
+        // 7px left next to a pane: the wall makes standing flush against it 0 instead of 0.4375
+        assertEquals(0.4375, LandingBlock.axisOffset(0.5625, 1, 0.5625, 1.1625, 0, 0), DELTA);
+        assertEquals(0, LandingBlock.axisOffset(0.5625, 1, 0.5625, 1.1625, LandingBlock.applyManualWall(0, true, 0.6), 0), DELTA);
+    }
+
+    @Test
     void axisOffsetIgnoresFloatingPointNoise() {
         // Flush against a wall at real coordinates, where -359.7 - 0.3 is not exactly -360
         double z = -359.7;

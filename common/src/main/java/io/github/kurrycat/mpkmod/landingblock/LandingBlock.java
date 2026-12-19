@@ -44,7 +44,10 @@ public class LandingBlock {
     public long lastTimeOffsetSaved = 0;
 
     // How much walls next to each edge shrink the landable area, see calculateWalls
-    private double wallMinX = 0, wallMaxX = 0, wallMinZ = 0, wallMaxZ = 0;
+    private final double[] wallAdjusts = new double[Side.values().length];
+    private final boolean[] detectedWalls = new boolean[Side.values().length];
+    // Set by the player, null uses the detected one
+    private final Boolean[] manualWalls = new Boolean[Side.values().length];
     private boolean wallsCalculated = false;
 
     // Touch mode: the closest point of the current approach, see updateTouch
@@ -295,7 +298,7 @@ public class LandingBlock {
     public void calculateWalls() {
         wallsCalculated = true;
         if (!landingMode.usesWalls()) {
-            wallMinX = wallMaxX = wallMinZ = wallMaxZ = 0;
+            Arrays.fill(wallAdjusts, 0);
             return;
         }
         BoundingBox3D playerBB = Player.getLatest() == null ? null : Player.getLatest().getBoundingBox();
@@ -303,15 +306,40 @@ public class LandingBlock {
         double width = playerBB == null ? PLAYER_WIDTH : playerBB.maxX() - playerBB.minX();
         double surfaceY = boundingBox.maxY();
 
-        wallMinX = wallAdjust(true, true, surfaceY, height, width);
-        wallMaxX = wallAdjust(true, false, surfaceY, height, width);
-        wallMinZ = wallAdjust(false, true, surfaceY, height, width);
-        wallMaxZ = wallAdjust(false, false, surfaceY, height, width);
+        for (Side side : Side.values()) {
+            int i = side.ordinal();
+            double detected = wallAdjust(side.xAxis, side.minSide, surfaceY, height, width);
+            detectedWalls[i] = detected < 0;
+            wallAdjusts[i] = applyManualWall(detected, manualWalls[i], width);
+        }
+    }
+
+    static double applyManualWall(double detected, Boolean manual, double playerSize) {
+        if (manual == null || manual == detected < 0) return detected;
+        // A wall added by the player is right at the edge
+        return manual ? -playerSize : 0;
+    }
+
+    public boolean hasWall(Side side) {
+        return wallAdjusts[side.ordinal()] < 0;
+    }
+
+    /** Whether the player changed what was detected on that side. */
+    public boolean isWallManual(Side side) {
+        Boolean manual = manualWalls[side.ordinal()];
+        return manual != null && manual != detectedWalls[side.ordinal()];
+    }
+
+    /** Adds or ignores the wall on that side, toggling back to what was detected makes it automatic again. */
+    public void toggleWall(Side side) {
+        boolean wall = !hasWall(side);
+        manualWalls[side.ordinal()] = wall == detectedWalls[side.ordinal()] ? null : wall;
+        calculateWalls();
     }
 
     private Vector3D applyWalls(Vector3D offset, BoundingBox3D playerBB) {
-        double x = axisOffset(boundingBox.minX(), boundingBox.maxX(), playerBB.minX(), playerBB.maxX(), wallMinX, wallMaxX);
-        double z = axisOffset(boundingBox.minZ(), boundingBox.maxZ(), playerBB.minZ(), playerBB.maxZ(), wallMinZ, wallMaxZ);
+        double x = axisOffset(boundingBox.minX(), boundingBox.maxX(), playerBB.minX(), playerBB.maxX(), wallAdjusts[Side.MIN_X.ordinal()], wallAdjusts[Side.MAX_X.ordinal()]);
+        double z = axisOffset(boundingBox.minZ(), boundingBox.maxZ(), playerBB.minZ(), playerBB.maxZ(), wallAdjusts[Side.MIN_Z.ordinal()], wallAdjusts[Side.MAX_Z.ordinal()]);
         return new Vector3D(x, offset.getY(), z);
     }
 
@@ -404,6 +432,20 @@ public class LandingBlock {
     @Override
     public boolean equals(Object obj) {
         return obj instanceof LandingBlock && this.boundingBox.equals(((LandingBlock) obj).boundingBox);
+    }
+
+    public enum Side {
+        MIN_X(true, true),
+        MAX_X(true, false),
+        MIN_Z(false, true),
+        MAX_Z(false, false);
+
+        final boolean xAxis, minSide;
+
+        Side(boolean xAxis, boolean minSide) {
+            this.xAxis = xAxis;
+            this.minSide = minSide;
+        }
     }
 
     public enum LandingMode {
