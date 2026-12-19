@@ -59,8 +59,14 @@ public abstract class Component extends ComponentHolder {
         this.size = size;
     }
 
+    /** Whether a second one would work, so the menu offers to copy it. */
+    public boolean canBeCopied() {
+        return true;
+    }
+
     public PopupMenu getPopupMenu() {
         PopupMenu menu = new PopupMenu();
+        menu.addCopyButton(this);
         menu.addComponent(
                 new Button("Delete", Vector2D.OFFSCREEN, new Vector2D(30, 11), mouseButton -> {
                     if (Mouse.Button.LEFT.equals(mouseButton)) {

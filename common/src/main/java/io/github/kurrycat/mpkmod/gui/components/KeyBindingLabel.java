@@ -86,6 +86,7 @@ public class KeyBindingLabel extends ResizableComponent {
                 menu.close();
             }
         }));
+        menu.addCopyButton(this);
         menu.addComponent(new Button("Delete", mouseButton -> {
             if (Mouse.Button.LEFT.equals(mouseButton)) {
                 menu.paneHolder.removeComponent(this);

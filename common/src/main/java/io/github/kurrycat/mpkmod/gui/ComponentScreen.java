@@ -9,6 +9,7 @@ import io.github.kurrycat.mpkmod.gui.components.*;
 import io.github.kurrycat.mpkmod.gui.interfaces.KeyInputListener;
 import io.github.kurrycat.mpkmod.gui.interfaces.MouseInputListener;
 import io.github.kurrycat.mpkmod.gui.interfaces.MouseScrollListener;
+import io.github.kurrycat.mpkmod.gui.screens.main_gui.LabelConfiguration;
 import io.github.kurrycat.mpkmod.util.BoundingBox2D;
 import io.github.kurrycat.mpkmod.util.ItrUtil;
 import io.github.kurrycat.mpkmod.util.Mouse;
@@ -17,6 +18,7 @@ import io.github.kurrycat.mpkmod.util.Vector2D;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -141,6 +143,12 @@ public abstract class ComponentScreen extends MPKGuiScreen implements PaneHolder
                 highlighted.addAll(selected);
                 selected.clear();
                 PopupMenu menu = new PopupMenu();
+                List<Component> copyable = highlighted.stream().filter(Component::canBeCopied).collect(Collectors.toList());
+                if (!copyable.isEmpty()) menu.addComponent(new Button("Copy", b -> {
+                    if (b != Mouse.Button.LEFT) return;
+                    menu.close();
+                    copyComponents(copyable);
+                }));
                 menu.addComponent(new Button("Delete", b -> {
                     if (b != Mouse.Button.LEFT) return;
                     for (Component c : highlighted)
@@ -376,6 +384,50 @@ public abstract class ComponentScreen extends MPKGuiScreen implements PaneHolder
 
     public void addComponent(Component c) {
         components.add(c);
+    }
+
+    /** Adds copies with the same settings at the closest free spot and selects them, so they can be moved right away. */
+    public void copyComponents(List<Component> originals) {
+        List<Component> copies = new LabelConfiguration(new ArrayList<>(originals)).copy().components;
+        Vector2D offset = findCopyOffset(boundingBoxes(originals), boundingBoxes(movableComponents), getScreenSize());
+        for (Component copy : copies) {
+            addComponent(copy);
+            copy.addPos(offset);
+        }
+        selected.clear();
+        selected.addAll(copies);
+    }
+
+    private static List<BoundingBox2D> boundingBoxes(List<Component> components) {
+        return components.stream()
+                .map(c -> BoundingBox2D.fromPosSize(c.getDisplayedPos(), c.getDisplayedSize()))
+                .collect(Collectors.toList());
+    }
+
+    /** How far to move the copies so they don't cover anything: the closest free spot below, above, right or left. */
+    static Vector2D findCopyOffset(List<BoundingBox2D> originals, List<BoundingBox2D> all, Vector2D screen) {
+        double minX = originals.stream().mapToDouble(BoundingBox2D::minX).min().orElse(0);
+        double minY = originals.stream().mapToDouble(BoundingBox2D::minY).min().orElse(0);
+        double maxX = originals.stream().mapToDouble(BoundingBox2D::maxX).max().orElse(0);
+        double maxY = originals.stream().mapToDouble(BoundingBox2D::maxY).max().orElse(0);
+
+        for (int gap = 1; gap < Math.max(screen.getX(), screen.getY()); gap++) {
+            double x = maxX - minX + gap, y = maxY - minY + gap;
+            for (Vector2D offset : new Vector2D[]{new Vector2D(0, y), new Vector2D(0, -y), new Vector2D(x, 0), new Vector2D(-x, 0)}) {
+                boolean onScreen = minX + offset.getX() >= 0 && maxX + offset.getX() <= screen.getX() &&
+                        minY + offset.getY() >= 0 && maxY + offset.getY() <= screen.getY();
+                if (onScreen && originals.stream().noneMatch(o -> all.stream().anyMatch(other -> overlaps(o, offset, other))))
+                    return offset;
+            }
+        }
+        // No free spot, so only move it enough to see that there are two
+        double x = maxX + 5 <= screen.getX() ? 5 : -5, y = maxY + 5 <= screen.getY() ? 5 : -5;
+        return new Vector2D(Math.max(x, -minX), Math.max(y, -minY));
+    }
+
+    private static boolean overlaps(BoundingBox2D box, Vector2D offset, BoundingBox2D other) {
+        return box.minX() + offset.getX() < other.maxX() && box.maxX() + offset.getX() > other.minX() &&
+                box.minY() + offset.getY() < other.maxY() && box.maxY() + offset.getY() > other.minY();
     }
 
     public ArrayList<Component> findContainPos(Vector2D p) {

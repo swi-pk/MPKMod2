@@ -105,6 +105,7 @@ public class InputHistory extends ResizableComponent {
                     maxTickAge = (int) sliderValue + 20;
                 })
         );
+        menu.addCopyButton(this);
         menu.addComponent(
                 new Button("Delete", mouseButton -> {
                     if (Mouse.Button.LEFT.equals(mouseButton)) {

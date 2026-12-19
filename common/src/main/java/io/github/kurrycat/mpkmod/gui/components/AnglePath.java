@@ -217,6 +217,7 @@ public class AnglePath extends ResizableComponent implements MouseScrollListener
                             reloadRenderPoints();
                         })
         );
+        menu.addCopyButton(this);
         menu.addComponent(
                 new Button("Delete", mouseButton -> {
                     if (Mouse.Button.LEFT.equals(mouseButton)) {

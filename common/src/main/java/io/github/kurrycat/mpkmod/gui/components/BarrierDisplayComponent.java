@@ -67,6 +67,7 @@ public class BarrierDisplayComponent extends ResizableComponent {
                     lineThickness = (int) sliderValue;
                 })
         );
+        menu.addCopyButton(this);
         menu.addComponent(
                 new Button("Delete", mouseButton -> {
                     if (Mouse.Button.LEFT.equals(mouseButton)) {

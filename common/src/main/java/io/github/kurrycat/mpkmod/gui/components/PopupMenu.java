@@ -5,6 +5,7 @@ import io.github.kurrycat.mpkmod.util.Mouse;
 import io.github.kurrycat.mpkmod.util.Vector2D;
 
 import java.util.ArrayList;
+import java.util.Collections;
 
 public class PopupMenu extends Pane<MainGuiScreen> {
     public ArrayList<PopupMenu> subMenus = new ArrayList<>();
@@ -26,6 +27,15 @@ public class PopupMenu extends Pane<MainGuiScreen> {
         });
         this.subMenus.add(menu);
         passPositionTo(menu);
+    }
+
+    public void addCopyButton(Component c) {
+        if (!c.canBeCopied()) return;
+        addComponent(new Button("Copy", mouseButton -> {
+            if (!Mouse.Button.LEFT.equals(mouseButton)) return;
+            close();
+            paneHolder.copyComponents(Collections.singletonList(c));
+        }));
     }
 
     public void addComponent(Component c) {

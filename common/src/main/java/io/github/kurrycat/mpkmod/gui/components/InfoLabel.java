@@ -78,6 +78,7 @@ public class InfoLabel extends Label implements TickThread.Tickable {
                     fontSize = v;
                 }
         ));
+        menu.addCopyButton(this);
         menu.addComponent(new Button("Delete", mouseButton -> {
             if (mouseButton != Mouse.Button.LEFT) return;
             menu.paneHolder.removeComponent(this);
