@@ -10,7 +10,8 @@ import io.github.kurrycat.mpkmod.gui.components.Component;
 import io.github.kurrycat.mpkmod.gui.components.InputHistory;
 import io.github.kurrycat.mpkmod.gui.infovars.InfoString;
 import io.github.kurrycat.mpkmod.gui.infovars.InfoTree;
-import io.github.kurrycat.mpkmod.gui.screens.CoordinatesGuiScreen;
+import io.github.kurrycat.mpkmod.gui.screens.HistoryGuiScreen;
+import io.github.kurrycat.mpkmod.gui.screens.HistoryTracker;
 import io.github.kurrycat.mpkmod.gui.screens.LandingBlockGuiScreen;
 import io.github.kurrycat.mpkmod.gui.screens.main_gui.LabelConfiguration;
 import io.github.kurrycat.mpkmod.gui.screens.main_gui.MainGuiScreen;
@@ -73,8 +74,8 @@ public class Main implements MPKModule {
 
         API.registerKeyBinding("togglesprint", Minecraft::toggleSprint);
 
-        API.registerKeyBinding("copy_coords", CoordinatesGuiScreen::copyCurrent);
-        API.registerGUIScreen("coords_gui", new CoordinatesGuiScreen());
+        API.registerKeyBinding("copy_coords", HistoryGuiScreen::copyCurrent);
+        API.registerGUIScreen("coords_gui", new HistoryGuiScreen());
     }
 
     @Override
@@ -186,6 +187,7 @@ public class Main implements MPKModule {
                             Profiler.startSection("calculateLBOffsets");
                             LandingBlockGuiScreen.calculateLBOffsets()
                                     .forEach(lb -> {
+                                        HistoryTracker.recordOffset(lb);
                                         if (mainGUI == null) return;
                                         mainGUI.postMessage(
                                                 "offset",
@@ -196,9 +198,15 @@ public class Main implements MPKModule {
                                     });
                             Profiler.endSection();
                             Profiler.startSection("tickInputHistories");
-                            for (Component component : mainGUI.movableComponents) {
-                                if (!(component instanceof InputHistory)) continue;
-                                ((InputHistory) component).onTick();
+                            String keysPressed = InputHistory.getKeysPressed();
+                            if (keysPressed != null) {
+                                HistoryTracker.recordInput(keysPressed);
+                                for (Component component : mainGUI.movableComponents) {
+                                    if (!(component instanceof InputHistory)) continue;
+                                    ((InputHistory) component).onTick(keysPressed);
+                                    // They all show the same inputs, so more than one would count each tick twice
+                                    break;
+                                }
                             }
                             Profiler.endSection();
                         }

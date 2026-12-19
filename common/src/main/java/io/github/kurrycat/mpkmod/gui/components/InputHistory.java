@@ -66,9 +66,10 @@ public class InputHistory extends ResizableComponent {
         renderHoverEdges(mouse);
     }
 
-    public void onTick() {
+    /** The keys pressed this tick as displayed, or null if unknown. */
+    public static String getKeysPressed() {
         Player.KeyInput keyInput = Player.getLatest() == null ? null : Player.getLatest().keyInput;
-        if (keyInput == null) return;
+        if (keyInput == null) return null;
         StringBuilder keysPressed = new StringBuilder();
         keysPressed.append(movementCharacters.getOrDefault(keyInput.getMovementVector(), " "));
         keysPressed.append(' ');
@@ -77,11 +78,14 @@ public class InputHistory extends ResizableComponent {
         keysPressed.append(keyInput.sneak ? "Sn" : "  ");
         keysPressed.append(' ');
         keysPressed.append(keyInput.sprint ? "Sp" : "  ");
+        return keysPressed.toString();
+    }
 
-        if (!inputHistory.isEmpty() && keysPressed.toString().equals(inputHistory.get(0).keysPressed)) {
+    public void onTick(String keysPressed) {
+        if (!inputHistory.isEmpty() && keysPressed.equals(inputHistory.get(0).keysPressed)) {
             inputHistory.get(0).stillPressed();
         } else {
-            inputHistory.add(0, new InputHistoryMessage(keysPressed.toString()));
+            inputHistory.add(0, new InputHistoryMessage(keysPressed));
         }
         if (inputHistory.size() > maxStoredMessages) inputHistory.subList(maxStoredMessages, inputHistory.size()).clear();
 

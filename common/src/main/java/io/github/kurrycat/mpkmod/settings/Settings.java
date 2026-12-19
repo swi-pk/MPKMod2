@@ -53,6 +53,20 @@ public class Settings {
             false
     );
 
+    public static BooleanSetting trackOffsetHistory = new BooleanSetting(
+            "trackOffsetHistory",
+            "Track Offset History",
+            "Whether to remember the offset messages of this session for the Offset History tab in the History GUI",
+            false
+    );
+
+    public static BooleanSetting trackInputHistory = new BooleanSetting(
+            "trackInputHistory",
+            "Track Input History",
+            "Whether to remember your inputs of this session for the Input History tab in the History GUI",
+            false
+    );
+
     public static BooleanSetting copyPositionShortcutEnabled = new BooleanSetting(
             "copyPositionShortcutEnabled",
             "Copy Position Shortcut",

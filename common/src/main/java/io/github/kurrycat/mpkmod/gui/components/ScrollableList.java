@@ -260,7 +260,9 @@ public class ScrollableList<I extends ScrollableListItem<I>> extends Component i
         public int getScrollButtonHeight() {
             int totalHeight = parentList.totalHeight();
             if (totalHeight == 0) totalHeight++;
-            return Math.min(MathUtil.sqr(getDisplayedSize().getYI() - 2) / totalHeight, getDisplayedSize().getYI() - 2);
+            // At least 12 high, so it stays visible in long lists
+            int height = Math.max(12, MathUtil.sqr(getDisplayedSize().getYI() - 2) / totalHeight);
+            return Math.min(height, getDisplayedSize().getYI() - 2);
         }
 
         @Override
