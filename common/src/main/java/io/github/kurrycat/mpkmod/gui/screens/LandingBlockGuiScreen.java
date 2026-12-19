@@ -18,38 +18,70 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 public class LandingBlockGuiScreen extends ComponentScreen {
     public static List<LandingBlock> lbs = new ArrayList<>();
     public static Color lbListColorItemEdge = new Color(255, 255, 255, 95);
     public static Color lbListColorBg = new Color(31, 31, 31, 150);
-    /** Colors a landing block's offset messages can have, the first is the default. */
+    private static final int LB_COLOR_COLUMNS = 10;
+    /** Colors to choose from, as shown in the color picker: a bright row and a deeper one, both in rainbow order. */
     public static final Color[] LB_COLORS = {
-            LandingBlock.DEFAULT_COLOR,
             new Color(255, 68, 68, 157),
             new Color(255, 150, 50, 157),
             new Color(255, 230, 74, 157),
+            LandingBlock.DEFAULT_COLOR,
+            new Color(40, 215, 160, 157),
             new Color(74, 230, 255, 157),
             new Color(74, 120, 255, 157),
             new Color(190, 90, 255, 157),
             new Color(255, 110, 200, 157),
-            new Color(230, 230, 230, 157)
+            new Color(230, 230, 230, 157),
+
+            new Color(170, 35, 55, 157),
+            new Color(160, 95, 45, 157),
+            new Color(150, 145, 35, 157),
+            new Color(35, 140, 55, 157),
+            new Color(0, 140, 125, 157),
+            new Color(45, 130, 175, 157),
+            new Color(55, 75, 200, 157),
+            new Color(120, 55, 190, 157),
+            new Color(185, 35, 135, 157),
+            new Color(0, 0, 0, 157)
     };
 
     private LBList lbList;
     private DeletePane deletePane;
 
-    /** Adds a landing block in the first color no other block has, or a random one once all are taken. */
+    /** Adds a landing block in the next color, see {@link #nextColor()}. */
     public static void addWithNewColor(LandingBlock lb) {
-        lb.color = LB_COLORS[ThreadLocalRandom.current().nextInt(LB_COLORS.length)];
-        for (Color c : LB_COLORS) {
-            if (lbs.stream().noneMatch(other -> c.equals(other.color))) {
-                lb.color = c;
-                break;
-            }
-        }
+        lb.color = nextColor();
         lbs.add(lb);
+    }
+
+    /** The unused color that differs most from the used ones, from the bright row first. In order once all are taken. */
+    static Color nextColor() {
+        if (lbs.isEmpty()) return LandingBlock.DEFAULT_COLOR;
+        for (int row = 0; row < LB_COLORS.length; row += LB_COLOR_COLUMNS) {
+            Color best = null;
+            double bestDifference = 0;
+            for (Color c : Arrays.copyOfRange(LB_COLORS, row, row + LB_COLOR_COLUMNS)) {
+                // 0 when it's already used
+                double difference = lbs.stream().mapToDouble(lb -> colorDifference(c, lb.color)).min().orElse(0);
+                if (difference > bestDifference) {
+                    best = c;
+                    bestDifference = difference;
+                }
+            }
+            if (best != null) return best;
+        }
+        return LB_COLORS[lbs.size() % LB_COLORS.length];
+    }
+
+    /** How different two colors look ("redmean" formula, RGB weighted like the eye sees it). */
+    static double colorDifference(Color a, Color b) {
+        double red = (a.getRed() + b.getRed()) / 2D;
+        int dr = a.getRed() - b.getRed(), dg = a.getGreen() - b.getGreen(), db = a.getBlue() - b.getBlue();
+        return Math.sqrt((2 + red / 256) * dr * dr + 4 * dg * dg + (2 + (255 - red) / 256) * db * db);
     }
 
     /** Saves this tick's offsets and returns the landing blocks that saved one. */
@@ -115,7 +147,7 @@ public class LandingBlockGuiScreen extends ComponentScreen {
 
     public static class LBList extends ScrollableList<LBListItem> {
         private static final double SWATCH = 11;
-        // Item whose color row is open, if any
+        // Item whose color picker is open, if any
         private LBListItem colorPickerItem = null;
         // Popup to move the edges of an item, if open
         private EdgeAdjuster adjuster = null;
@@ -176,24 +208,29 @@ public class LandingBlockGuiScreen extends ComponentScreen {
             colorPickerItem = colorPickerItem == item ? null : item;
         }
 
-        /** Row of colors below the item's color button, drawn over the list. */
+        /** Rows of colors below the item's color button, drawn over the list. */
         private void renderColorPicker(Vector2D mouse) {
             if (colorPickerItem != null && !items.contains(colorPickerItem)) colorPickerItem = null;
             if (colorPickerItem == null) return;
 
             Vector2D pickerPos = colorPickerPos(colorPickerItem);
-            Renderer2D.drawRectWithEdge(pickerPos, colorPickerSize(), 1, new Color(31, 31, 31, 230), lbListColorItemEdge);
+            Renderer2D.drawRectWithEdge(pickerPos, colorPickerSize(), 1, new Color(31, 31, 31), lbListColorItemEdge);
+            Color next = nextColor();
             for (int i = 0; i < LB_COLORS.length; i++) {
                 Vector2D swatchPos = swatchPos(pickerPos, i);
                 boolean selected = LB_COLORS[i].equals(colorPickerItem.landingBlock.color);
                 boolean hovered = BoundingBox2D.fromPosSize(swatchPos, new Vector2D(SWATCH, SWATCH)).contains(mouse);
+                // Black needs a lighter edge to stand out from the background
+                boolean black = (LB_COLORS[i].getRGB() & 0xFFFFFF) == 0;
                 Renderer2D.drawRectWithEdge(swatchPos, new Vector2D(SWATCH, SWATCH), 1, LB_COLORS[i],
-                        selected || hovered ? Color.WHITE : LB_COLORS[i]);
+                        selected || hovered ? Color.WHITE : black ? Theme.lightEdge : LB_COLORS[i]);
+                // Marks the color the next landing block gets
+                if (LB_COLORS[i].equals(next)) Renderer2D.drawRect(swatchPos.add(4, 4), new Vector2D(3, 3), Color.WHITE);
             }
         }
 
         private Vector2D colorPickerSize() {
-            return new Vector2D(LB_COLORS.length * (SWATCH + 1) + 3, SWATCH + 4);
+            return new Vector2D(LB_COLOR_COLUMNS * (SWATCH + 1) + 3, LB_COLORS.length / LB_COLOR_COLUMNS * (SWATCH + 1) + 3);
         }
 
         private Vector2D colorPickerPos(LBListItem item) {
@@ -203,7 +240,7 @@ public class LandingBlockGuiScreen extends ComponentScreen {
         }
 
         private static Vector2D swatchPos(Vector2D pickerPos, int i) {
-            return pickerPos.add(2 + i * (SWATCH + 1), 2);
+            return pickerPos.add(2 + i % LB_COLOR_COLUMNS * (SWATCH + 1), 2 + i / LB_COLOR_COLUMNS * (SWATCH + 1));
         }
 
         @Override
