@@ -19,6 +19,8 @@ import java.util.stream.Collectors;
 public class InfoString {
     public static final String FORMATTING_REGEX = "\\{(?<varName>.*?)(,(?<decimals>\\d+)(?<keepZeros>!)?)?}";
     public static final Pattern FORMATTING_PATTERN = Pattern.compile(FORMATTING_REGEX);
+    /** Used by variables without a number, like {pos.x} instead of {pos.x,5}. */
+    private static final int DEFAULT_DECIMALS = 4;
 
     private final String[] textParts;
     private final Provider[] providers;
@@ -39,7 +41,7 @@ public class InfoString {
 
             String fullMatch = matcher.group();
             String varName = matcher.group("varName");
-            int decimals = MathUtil.parseInt(matcher.group("decimals"), 3);
+            int decimals = MathUtil.parseInt(matcher.group("decimals"), DEFAULT_DECIMALS);
             boolean keepZeros = matcher.group("keepZeros") != null;
 
             providerList.add(new Provider(fullMatch, varName, decimals, keepZeros));
