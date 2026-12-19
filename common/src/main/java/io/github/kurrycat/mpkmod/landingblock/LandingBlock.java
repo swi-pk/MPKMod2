@@ -235,7 +235,16 @@ public class LandingBlock {
         double edge = axis == 0 ? overlaps.getZ() : axis == 2 ? overlaps.getX() : Math.min(overlaps.getX(), overlaps.getZ());
         Double depth = axis == 1 ? null : touchDepth(axis == 0, lastBB, playerBB, attemptedMove.get());
         touchBestTotal = depth == null ? edge : Math.min(edge, depth);
-        Player.touch = new Player.Touch(touchBestTotal, edge, depth, axis == 0 ? "X" : axis == 1 ? "Y" : "Z");
+        Player.touch = new Player.Touch(
+                touchBestTotal,
+                axis == 0 ? depth : (Double) overlaps.getX(),
+                overlaps.getY(),
+                axis == 2 ? depth : (Double) overlaps.getZ(),
+                edge, depth, axis == 0 ? "X" : axis == 1 ? "Y" : "Z"
+        );
+        // The side that was hit is only touched, so use how far into it you would have moved
+        if (depth != null)
+            touchBest = new Vector3D(axis == 0 ? depth : overlaps.getX(), overlaps.getY(), axis == 2 ? depth : overlaps.getZ());
         return touchBest;
     }
 
@@ -254,7 +263,7 @@ public class LandingBlock {
     }
 
     private Vector3D recordMiss() {
-        Player.touch = new Player.Touch(touchBestTotal, null, null, null);
+        Player.touch = new Player.Touch(touchBestTotal, touchBest.getX(), touchBest.getY(), touchBest.getZ(), null, null, null);
         return touchBest;
     }
 

@@ -593,6 +593,14 @@ public class Player {
         // Same as the offset message: the smaller of edge and depth on a hit, the gap (negative) on a miss
         @InfoString.Field
         public final double total;
+        // Per direction: how far you reached over the block, or into the side you hit. Negative is a gap
+        @InfoString.Field
+        public final Double x;
+        // Shared height with the block, not part of total on a hit
+        @InfoString.Field
+        public final double y;
+        @InfoString.Field
+        public final Double z;
         // How far the hitbox reached past the edge of the side it hit
         @InfoString.Field
         public final Double edge;
@@ -603,8 +611,11 @@ public class Player {
         @InfoString.Field
         public final String side;
 
-        public Touch(double total, Double edge, Double depth, String side) {
+        public Touch(double total, Double x, double y, Double z, Double edge, Double depth, String side) {
             this.total = total;
+            this.x = x;
+            this.y = y;
+            this.z = z;
             this.edge = edge;
             this.depth = depth;
             this.side = side;

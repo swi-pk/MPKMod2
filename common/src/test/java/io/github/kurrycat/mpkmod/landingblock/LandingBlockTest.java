@@ -177,6 +177,8 @@ public class LandingBlockTest {
         // 0.05 past the edge, would have gone 0.2 into the side
         Player.Touch touch = hit(player(-0.65, 0, 0.95), player(-0.6, 0, 1.25), new Vector3D(0.25, 0, 0.3));
         assertEquals("X", touch.side);
+        assertEquals(0.2, touch.x, DELTA);
+        assertEquals(0.05, touch.z, DELTA);
         assertEquals(0.05, touch.edge, DELTA);
         assertEquals(0.2, touch.depth, DELTA);
         assertEquals(0.05, touch.total, DELTA);
@@ -187,6 +189,8 @@ public class LandingBlockTest {
         // X carried you 0.08 past the edge first, but you only went 0.01 into the side
         Player.Touch touch = hit(player(1.05, 0, -0.75), player(0.92, 0, -0.6), new Vector3D(-0.13, 0, 0.16));
         assertEquals("Z", touch.side);
+        assertEquals(0.08, touch.x, DELTA);
+        assertEquals(0.01, touch.z, DELTA);
         assertEquals(0.08, touch.edge, DELTA);
         assertEquals(0.01, touch.depth, DELTA);
         assertEquals(0.01, touch.total, DELTA);
@@ -197,7 +201,33 @@ public class LandingBlockTest {
         // X moved by -0.13, not -0.05
         Player.Touch touch = hit(player(1.05, 0, -0.75), player(0.92, 0, -0.6), new Vector3D(-0.05, 0, 0.16));
         assertNull(touch.depth);
+        assertNull(touch.z);
         assertEquals(0.08, touch.total, DELTA);
+    }
+
+    @Test
+    void missedTouchShowsTheGapPerDirection() {
+        // 0.03 short on X, 0.6 over the side on Z
+        touchX(-0.2, -0.03, -0.1);
+        assertEquals(-0.03, Player.touch.total, DELTA);
+        assertEquals(-0.03, Player.touch.x, DELTA);
+        assertEquals(0.6, Player.touch.z, DELTA);
+    }
+
+    @Test
+    void touchShowsTheSharedHeight() {
+        // Feet 0.02 below the top when hitting the side
+        Player.Touch touch = hit(player(1.05, 1.06, 0.2), player(1, 0.98, 0.2), new Vector3D(-0.15, -0.08, 0));
+        assertEquals("X", touch.side);
+        assertEquals(0.02, touch.y, DELTA);
+        assertEquals(0.1, touch.total, DELTA);
+
+        // Passed 0.04 above the block, lined up on X and Z
+        touch(player(0.2, 1.1, 0.2), player(0.2, 1.04, 0.2), player(0.2, 1.1, 0.2));
+        assertEquals(-0.04, Player.touch.total, DELTA);
+        assertEquals(-0.04, Player.touch.y, DELTA);
+        assertEquals(0.6, Player.touch.x, DELTA);
+        assertEquals(0.6, Player.touch.z, DELTA);
     }
 
     @Test
