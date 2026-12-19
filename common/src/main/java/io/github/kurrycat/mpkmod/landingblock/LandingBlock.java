@@ -57,6 +57,8 @@ public class LandingBlock {
     private Vector3D touchBest = null;
     double touchBestTotal;
     private double touchLow;
+    // Top before it was made 2 blocks high, for slabs and such
+    private Double oneHighMaxY = null;
 
     public static List<LandingBlock> asLandingBlocks(List<BoundingBox3D> collisionBoundingBoxes) {
         return collisionBoundingBoxes.stream().map(LandingBlock::new).collect(Collectors.toCollection(ArrayList<LandingBlock>::new));
@@ -235,6 +237,20 @@ public class LandingBlock {
         touchBestTotal = depth == null ? edge : Math.min(edge, depth);
         Player.touch = new Player.Touch(touchBestTotal, edge, depth, axis == 0 ? "X" : axis == 1 ? "Y" : "Z");
         return touchBest;
+    }
+
+    /** Switches between the block itself and that block plus the one above it. */
+    public void toggleTwoHigh() {
+        double blockY = Math.floor(boundingBox.minY() + EPS);
+        // Fences and walls are 1.5 high
+        boolean twoHigh = boundingBox.maxY() > blockY + 1.5 + EPS;
+        if (twoHigh) {
+            boolean fits = oneHighMaxY != null && oneHighMaxY > boundingBox.minY() && oneHighMaxY <= blockY + 1.5 + EPS;
+            boundingBox.setMaxY(fits ? oneHighMaxY : blockY + 1);
+        } else {
+            oneHighMaxY = boundingBox.maxY();
+            boundingBox.setMaxY(blockY + 2);
+        }
     }
 
     private Vector3D recordMiss() {

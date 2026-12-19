@@ -361,13 +361,24 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                             double x = Math.floor((bb.minX() + bb.maxX()) / 2), z = Math.floor((bb.minZ() + bb.maxZ()) / 2);
                             bb.setMinX(x + 0.3D).setMaxX(x + 0.7D).setMinZ(z + 0.3D).setMaxZ(z + 0.7D);
                             break;
+                        case TOUCH:
+                            landingBlock.toggleTwoHigh();
+                            break;
                     }
+                    updateFields();
                 }
             });
         }
 
         public int getHeight() {
             return collapsed ? 21 : 50;
+        }
+
+        /** Shows the landing block's current numbers after something other than typing changed them. */
+        private void updateFields() {
+            BoundingBox3D bb = landingBlock.boundingBox;
+            double[] values = {bb.minX(), bb.minY(), bb.minZ(), bb.maxX(), bb.maxY(), bb.maxZ()};
+            for (int i = 0; i < fields.length; i++) fields[i].content = String.valueOf(values[i]);
         }
 
         /** Looks for walls again when the menu was opened or the landing block was changed. */

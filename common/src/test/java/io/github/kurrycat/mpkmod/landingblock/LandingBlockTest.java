@@ -50,6 +50,21 @@ public class LandingBlockTest {
     }
 
     @Test
+    void twoHighTogglesBackToTheSameBlock() {
+        // Full block, slab, upper slab, fence, and a full block below 0
+        double[][] blocks = {{5, 6}, {5, 5.5}, {5.5, 6}, {5, 6.5}, {-3, -2}};
+        for (double[] y : blocks) {
+            LandingBlock lb = new LandingBlock(new BoundingBox3D(new Vector3D(0, y[0], 0), new Vector3D(1, y[1], 1)));
+            lb.toggleTwoHigh();
+            assertEquals(y[0], lb.boundingBox.minY());
+            assertEquals(Math.floor(y[0]) + 2, lb.boundingBox.maxY());
+            lb.toggleTwoHigh();
+            assertEquals(y[0], lb.boundingBox.minY());
+            assertEquals(y[1], lb.boundingBox.maxY());
+        }
+    }
+
+    @Test
     void axisOffsetIgnoresFloatingPointNoise() {
         // Flush against a wall at real coordinates, where -359.7 - 0.3 is not exactly -360
         double z = -359.7;
