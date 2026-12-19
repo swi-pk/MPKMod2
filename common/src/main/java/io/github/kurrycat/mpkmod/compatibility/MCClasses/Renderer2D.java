@@ -80,6 +80,11 @@ public class Renderer2D {
         }
     }
 
+    /** Draws the 16x16 inventory icon of an item, like "minecraft:ladder", if the version supports it. */
+    public static void drawItem(String itemID, int metadata, Vector2D pos) {
+        Interface.get().ifPresent(i -> i.drawItem(itemID, metadata, pos));
+    }
+
     public static Vector2D getScaledSize() {
         return Interface.get().map(Interface::getScaledSize).orElse(new Vector2D(800, 600));
     }
@@ -127,6 +132,9 @@ public class Renderer2D {
         void drawRect(Vector2D pos, Vector2D size, Color color);
 
         void drawLines(Collection<Vector2D> points, Color color);
+
+        default void drawItem(String itemID, int metadata, Vector2D pos) {
+        }
 
         Vector2D getScaledSize();
 

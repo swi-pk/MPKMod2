@@ -13,6 +13,7 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
@@ -20,6 +21,8 @@ import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.ChatComponentText;
@@ -48,6 +51,7 @@ public class FunctionCompatibility implements FunctionHolder,
         io.github.kurrycat.mpkmod.compatibility.MCClasses.Keyboard.Interface,
         Profiler.Interface {
     private static final Stack<ScissorBox> scissorStack = new Stack<>();
+    private static final Map<String, ItemStack> itemStacks = new HashMap<>();
 
     /**
      * Is called in {@link SoundManager.Interface}
@@ -233,6 +237,25 @@ public class FunctionCompatibility implements FunctionHolder,
         GlStateManager.disableBlend();
         GL11.glDisable(GL11.GL_LINE_SMOOTH);
         GlStateManager.popMatrix();
+    }
+
+    /**
+     * Is called in {@link Renderer2D.Interface}
+     */
+    public void drawItem(String itemID, int metadata, Vector2D pos) {
+        ItemStack stack = itemStacks.computeIfAbsent(itemID + ":" + metadata, key -> {
+            Item item = Item.getByNameOrId(itemID);
+            return item == null ? null : new ItemStack(item, 1, metadata);
+        });
+        if (stack == null) return;
+
+        GlStateManager.enableDepth();
+        RenderHelper.enableGUIStandardItemLighting();
+        Minecraft.getMinecraft().getRenderItem().renderItemIntoGUI(stack, pos.getXI(), pos.getYI());
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.enableAlpha();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1F, 1F, 1F, 1F);
     }
 
     /**

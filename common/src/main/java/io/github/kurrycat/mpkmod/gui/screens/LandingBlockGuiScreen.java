@@ -116,6 +116,8 @@ public class LandingBlockGuiScreen extends ComponentScreen {
         private static final double SWATCH = 11;
         // Item whose color row is open, if any
         private LBListItem colorPickerItem = null;
+        // Popup to move the edges of an item, if open
+        private EdgeAdjuster adjuster = null;
 
         public LBList(Vector2D pos, Vector2D size) {
             this.setPos(pos);
@@ -160,6 +162,12 @@ public class LandingBlockGuiScreen extends ComponentScreen {
 
             components.forEach(c -> c.render(mouse));
             renderColorPicker(mouse);
+            if (adjuster != null && !items.contains(adjuster.item)) adjuster = null;
+            if (adjuster != null) adjuster.render(mouse);
+        }
+
+        public void openAdjuster(LBListItem item) {
+            adjuster = new EdgeAdjuster(item);
         }
 
         public void toggleColorPicker(LBListItem item) {
@@ -213,12 +221,22 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                 if (BoundingBox2D.fromPosSize(pickerPos, colorPickerSize()).contains(mousePos) || item.colorButton.contains(mousePos))
                     return true;
             }
+            if (adjuster != null) {
+                if (adjuster.handleMouseInput(state, mousePos, button)) return true;
+                if (state == Mouse.State.DOWN) {
+                    LBListItem item = adjuster.item;
+                    adjuster = null;
+                    // Its button only closes it, anything else still goes through
+                    if (item.adjustButton.contains(mousePos)) return true;
+                }
+            }
             return super.handleMouseInput(state, mousePos, button);
         }
 
         @Override
         public boolean handleMouseScroll(Vector2D mousePos, int delta) {
             colorPickerItem = null;
+            adjuster = null;
             return super.handleMouseScroll(mousePos, delta);
         }
     }
@@ -235,6 +253,7 @@ public class LandingBlockGuiScreen extends ComponentScreen {
         public Button deleteButton;
         public Button landingModeButton;
         public Button colorButton;
+        public Button adjustButton;
 
         public LBListItem(ScrollableList<LBListItem> parent, LandingBlock landingBlock) {
             super(parent);
@@ -298,6 +317,21 @@ public class LandingBlockGuiScreen extends ComponentScreen {
                 }
             };
 
+            adjustButton = new Button("", Vector2D.OFFSCREEN, new Vector2D(11, 11), mouseButton -> {
+                if (mouseButton == Mouse.Button.LEFT) ((LBList) parent).openAdjuster(this);
+            }) {
+                @Override
+                public void render(Vector2D mouse) {
+                    super.render(mouse);
+                    // A plus and a minus, thinner than the font's plus-minus sign
+                    Color color = isPressed() ? pressedTextColor : textColor;
+                    Vector2D pos = getDisplayedPos();
+                    Renderer2D.drawRect(pos.add(5, 2), new Vector2D(1, 5), color);
+                    Renderer2D.drawRect(pos.add(3, 4), new Vector2D(5, 1), color);
+                    Renderer2D.drawRect(pos.add(3, 8), new Vector2D(5, 1), color);
+                }
+            };
+
             landingModeButton = new Button("", Vector2D.OFFSCREEN, Vector2D.ZERO, mouseButton -> {
                 if (mouseButton == Mouse.Button.LEFT) {
                     landingBlock.landingMode = landingBlock.landingMode.getNext();
@@ -348,6 +382,10 @@ public class LandingBlockGuiScreen extends ComponentScreen {
             enabled.setPos(pos.add(size.getX() / 16 - enabled.getDisplayedSize().getX(), size.getY() / 2 - 5.5).round());
             enabled.render(mouse);
 
+            adjustButton.enabled = !collapsed;
+            adjustButton.setPos(pos.add(size.getX() / 16 - 11, size.getY() / 4 * 3 - 5.5).round());
+            if (!collapsed) adjustButton.render(mouse);
+
             collapseButton.setText(collapsed ? "v" : "^");
             collapseButton.textOffset = collapsed ? Vector2D.ZERO : new Vector2D(0, 3);
             collapseButton.setPos(pos.add(size.getX() - size.getX() / 16, size.getY() / (collapsed ? 2 : 3) - 5.5).round());
@@ -373,7 +411,7 @@ public class LandingBlockGuiScreen extends ComponentScreen {
         public boolean handleMouseInput(Mouse.State state, Vector2D mousePos, Mouse.Button button) {
             return ItrUtil.orMapAll(
                     collapsed ? ItrUtil.getAllOfType(MouseInputListener.class, enabled, collapseButton, deleteButton, colorButton, landingModeButton) :
-                            ItrUtil.getAllOfType(MouseInputListener.class, minX, minY, minZ, maxX, maxY, maxZ, enabled, collapseButton, deleteButton, colorButton, landingModeButton),
+                            ItrUtil.getAllOfType(MouseInputListener.class, minX, minY, minZ, maxX, maxY, maxZ, enabled, collapseButton, deleteButton, colorButton, landingModeButton, adjustButton),
                     ele -> ele.handleMouseInput(state, mousePos, button)
             );
         }
