@@ -1,6 +1,8 @@
 package io.github.kurrycat.mpkmod.ticks;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.kurrycat.mpkmod.save.Serializer;
 import io.github.kurrycat.mpkmod.util.input.InputVector;
 import org.junit.jupiter.api.BeforeAll;
@@ -9,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,6 +50,21 @@ public class BuiltInStratsTest {
         assertEquals("2t Mark", match("D:J", "D:A", "WD:A"));
         assertEquals("Max Pessi", match(":J", "D:A", "WD:A"));
         assertEquals("HH 2t", match("D:G", "D:G", "D:J", "WD:A"));
+    }
+
+    @Test
+    void msIsAlwaysAtTheEnd() throws Exception {
+        for (String file : new String[]{"strats.json", "strats-extra.json"}) {
+            JsonNode strats = new ObjectMapper().readTree(BuiltInStratsTest.class.getResourceAsStream("/assets/mpkmod/strats/" + file));
+            strats.fields().forEachRemaining(strat -> {
+                boolean msSeen = false;
+                for (Iterator<String> it = strat.getValue().get("format").fieldNames(); it.hasNext(); ) {
+                    boolean isMs = it.next().endsWith("_ms");
+                    assertFalse(msSeen && !isMs, strat.getKey() + " has text after the ms");
+                    msSeen |= isMs;
+                }
+            });
+        }
     }
 
     /** Ticks after standing still, each as "keys:G|J|A" (grounded, jumping, airborne), plus ":P" when sprinting, ":N" when sneaking (or ":PN"). */

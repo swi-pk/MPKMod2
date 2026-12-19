@@ -230,8 +230,8 @@
     "format": {
       "s!=1": "{s}t ",
       "default": "Reverse Rex",
-      "s_ms": " ({s_ms}ms)",
-      "w!=1": " Walk {w}t"
+      "w!=1": " Walk {w}t",
+      "s_ms": " ({s_ms}ms)"
     },
     "timingEntries": [{
       "var": "s",
