@@ -628,11 +628,12 @@ public class Player {
 
     @InfoString.DataClass
     public static class Takeoff implements FormatDecimals {
-        // How much further out you could have been, negative if you ran off
+        // How much further you could have gone until the edge or a wall, negative if you ran off
         @InfoString.Field
         public final double x;
         @InfoString.Field
         public final double z;
+        // Only counts edges without a wall
         @InfoString.Field
         public final double total;
         // How far the hitbox was past the edge when jumping, negative if still over the block, null if you ran off

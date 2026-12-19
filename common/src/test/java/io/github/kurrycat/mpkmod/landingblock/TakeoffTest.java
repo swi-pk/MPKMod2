@@ -86,6 +86,85 @@ public class TakeoffTest {
                 tick(2.1, 0.92, false, false), tick(2.4, 0.77, false, true)));
     }
 
+    /** Tick standing on the block with its hitbox centered at x, z. */
+    private static Player at(double x, double z) {
+        return new Player()
+                .setKeyInput(new Player.KeyInput(true, false, false, false, false, false, false))
+                .setOnGround(true)
+                .setBoundingBox(new BoundingBox3D(new Vector3D(x - 0.3, 1, z - 0.3), new Vector3D(x + 0.3, 2.8, z + 0.3)));
+    }
+
+    /** Jumps after the last ground tick started at x, z, with walls on the given sides. */
+    private Vector3D jumpFrom(double x, double z, LandingBlock.Side... walls) {
+        Arrays.fill(lb.wallAdjusts, 0);
+        for (LandingBlock.Side wall : walls) lb.wallAdjusts[wall.ordinal()] = -0.6;
+        Player.takeoff = null;
+        return lb.takeoffOffset(at(x, z), at(x, z), at(x, z), jumpTick(x, 1.42));
+    }
+
+    private void assertTakeoff(double x, double z, double total, Vector3D offset) {
+        assertEquals(x, offset.getX(), DELTA);
+        assertEquals(z, offset.getZ(), DELTA);
+        assertEquals(total, lb.takeoffTotal, DELTA);
+        assertEquals(x, Player.takeoff.x, DELTA);
+        assertEquals(z, Player.takeoff.z, DELTA);
+        assertEquals(total, Player.takeoff.total, DELTA);
+    }
+
+    @Test
+    void rightAgainstAWallIsZeroButDoesNotLimitTheTotal() {
+        // 0.01 left on Z with a wall on either side of X
+        assertTakeoff(0, 0.01, 0.01, jumpFrom(0.3, 1.29, LandingBlock.Side.MIN_X));
+        assertTakeoff(0, 0.01, 0.01, jumpFrom(0.7, 1.29, LandingBlock.Side.MAX_X));
+        assertTakeoff(0, 0.01, 0.01, jumpFrom(0.3, -0.29, LandingBlock.Side.MIN_X));
+        // Same with X and Z swapped
+        assertTakeoff(0.01, 0, 0.01, jumpFrom(1.29, 0.3, LandingBlock.Side.MIN_Z));
+        assertTakeoff(0.01, 0, 0.01, jumpFrom(1.29, 0.7, LandingBlock.Side.MAX_Z));
+        assertTakeoff(0.01, 0, 0.01, jumpFrom(-0.29, 0.3, LandingBlock.Side.MIN_Z));
+    }
+
+    @Test
+    void awayFromAWallShowsTheDistanceToIt() {
+        assertTakeoff(0.05, 0.01, 0.01, jumpFrom(0.35, 1.29, LandingBlock.Side.MIN_X));
+        assertTakeoff(0.01, 0.05, 0.01, jumpFrom(1.29, 0.65, LandingBlock.Side.MAX_Z));
+        // The open edge on the other side is closer
+        assertTakeoff(0.02, 0.01, 0.01, jumpFrom(1.28, 1.29, LandingBlock.Side.MIN_X));
+    }
+
+    @Test
+    void wallsWithAGapAreMeasuredToTheWall() {
+        // Wall 0.1 away from the edge, hitbox 0.1 past the edge and right against it
+        lb.wallAdjusts[LandingBlock.Side.MIN_X.ordinal()] = -0.5;
+        assertTakeoff(0, 0.01, 0.01, lb.takeoffOffset(at(0.2, 1.29), at(0.2, 1.29), at(0.2, 1.29), jumpTick(0.2, 1.42)));
+        assertTakeoff(0.1, 0.01, 0.01, lb.takeoffOffset(at(0.3, 1.29), at(0.3, 1.29), at(0.3, 1.29), jumpTick(0.3, 1.42)));
+    }
+
+    @Test
+    void betweenTwoWallsTheCloserOneCounts() {
+        assertTakeoff(0.1, 0.01, 0.01, jumpFrom(0.4, 1.29, LandingBlock.Side.MIN_X, LandingBlock.Side.MAX_X));
+        assertTakeoff(0.01, 0.1, 0.01, jumpFrom(1.29, 0.6, LandingBlock.Side.MIN_Z, LandingBlock.Side.MAX_Z));
+        // Nowhere to run off
+        assertNull(jumpFrom(0.5, 0.5, LandingBlock.Side.values()));
+        assertNull(Player.takeoff);
+    }
+
+    @Test
+    void jumpingBehindAWallIsAnotherBlock() {
+        assertNull(jumpFrom(-0.6, 0.5, LandingBlock.Side.MIN_X));
+        assertNull(jumpFrom(1.6, 0.5, LandingBlock.Side.MAX_X));
+        assertNull(jumpFrom(0.5, -0.6, LandingBlock.Side.MIN_Z));
+        assertNull(jumpFrom(0.5, 1.6, LandingBlock.Side.MAX_Z));
+    }
+
+    @Test
+    void runningOffNextToAWallStillCounts() {
+        lb.wallAdjusts[LandingBlock.Side.MIN_Z.ordinal()] = -0.6;
+        Vector3D offset = lb.takeoffOffset(tick(1.04, 1, true, false), tick(1.32, 1, true, false),
+                tick(1.6, 0.92, false, false), tick(1.9, 0.77, false, true));
+        // Started 0.2 away from the wall
+        assertTakeoff(-0.02, 0.2, -0.02, offset);
+    }
+
     @Test
     void disabledBlocksAreNotMeasured() {
         List<Player> before = new ArrayList<>(Player.tickHistory);

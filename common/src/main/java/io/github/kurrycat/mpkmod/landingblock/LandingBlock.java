@@ -46,7 +46,7 @@ public class LandingBlock {
     public long lastTimeOffsetSaved = 0;
 
     // How much walls next to each edge shrink the landable area, see calculateWalls
-    private final double[] wallAdjusts = new double[Side.values().length];
+    final double[] wallAdjusts = new double[Side.values().length];
     private final boolean[] detectedWalls = new boolean[Side.values().length];
     // Set by the player, null uses the detected one
     private final Boolean[] manualWalls = new Boolean[Side.values().length];
@@ -59,6 +59,8 @@ public class LandingBlock {
     private Vector3D touchBest = null;
     double touchBestTotal;
     private double touchLow;
+    // Takeoff mode: how close the last takeoff was to an edge without a wall, see takeoffOffset
+    double takeoffTotal;
     // Top before it was made 2 blocks high, for slabs and such
     private Double oneHighMaxY = null;
 
@@ -100,8 +102,9 @@ public class LandingBlock {
             List<Player> ticks = Player.tickHistory;
             int n = ticks.size();
             if (n < 4) return null;
+            if (!wallsCalculated) calculateWalls();
             Vector3D takeoff = takeoffOffset(ticks.get(n - 4), ticks.get(n - 3), ticks.get(n - 2), ticks.get(n - 1));
-            return takeoff == null ? null : save(takeoff, totalOffset(takeoff));
+            return takeoff == null ? null : save(takeoff, takeoffTotal);
         }
 
         if (!isTryingToLandOn()) return null;
@@ -154,6 +157,7 @@ public class LandingBlock {
      * Takeoff mode: how much further out you could have jumped. Minecraft looks for ground before moving
      * sideways, so the last ground tick only has to start over the block and may end past the edge.
      * Negative when you ran off and pressed jump one tick too late, otherwise null. Takes the last 4 ticks.
+     * The offset is per axis and also counts walls, the one to the closest open edge is in takeoffTotal.
      */
     Vector3D takeoffOffset(Player first, Player second, Player third, Player latest) {
         // Both cases: the hitbox at the start of the tick that needed ground
@@ -161,34 +165,67 @@ public class LandingBlock {
 
         if (latest.jumpTick) {
             if (!isStandingOnTop(third)) return null;
-            Vector3D offset = openOffset(startBB);
-            // Another block held you
-            if (totalOffset(offset) < 0) return null;
-            double distance = -totalOffset(openOffset(third.getBoundingBox()));
-            Player.takeoff = new Player.Takeoff(offset, totalOffset(offset), distance);
-            return offset;
+            double total = totalOffset(roomToRunOff(startBB));
+            // Another block held you, or there are walls on all sides
+            if (total < 0 || Double.isInfinite(total)) return null;
+            double distance = -totalOffset(roomToRunOff(third.getBoundingBox()));
+            return recordTakeoff(startBB, total, distance);
         }
 
         boolean pressedJump = latest.keyInput.jump && !third.keyInput.jump;
         if (!pressedJump || third.onGround || !isStandingOnTop(second)) return null;
         // Ran off another block
-        if (totalOffset(openOffset(first.getBoundingBox())) < 0) return null;
-        Vector3D offset = openOffset(startBB);
-        if (totalOffset(offset) >= 0) return null;
-        Player.takeoff = new Player.Takeoff(offset, totalOffset(offset), null);
+        if (totalOffset(roomToRunOff(first.getBoundingBox())) < 0) return null;
+        double total = totalOffset(roomToRunOff(startBB));
+        return total >= 0 ? null : recordTakeoff(startBB, total, null);
+    }
+
+    private Vector3D recordTakeoff(BoundingBox3D startBB, double total, Double distance) {
+        Vector3D offset = roomToWallOrEdge(startBB);
+        takeoffTotal = total;
+        Player.takeoff = new Player.Takeoff(offset, total, distance);
         return offset;
+    }
+
+    /** Like roomToRunOff, but walls limit you too, so right against one is 0. */
+    private Vector3D roomToWallOrEdge(BoundingBox3D bb) {
+        Vector3D room = roomToRunOff(bb);
+        double x = Math.min(roomToWall(Side.MIN_X, bb), roomToWall(Side.MAX_X, bb));
+        double z = Math.min(roomToWall(Side.MIN_Z, bb), roomToWall(Side.MAX_Z, bb));
+        return new Vector3D(Math.min(room.getX(), x), 0, Math.min(room.getZ(), z));
+    }
+
+    /** Infinite without a wall on that side. */
+    private double roomToWall(Side side, BoundingBox3D bb) {
+        if (!hasWall(side)) return Double.POSITIVE_INFINITY;
+        double min = side.xAxis ? bb.minX() : bb.minZ(), max = side.xAxis ? bb.maxX() : bb.maxZ();
+        double toEdge = side == Side.MIN_X ? min - boundingBox.minX() : side == Side.MAX_X ? boundingBox.maxX() - max :
+                side == Side.MIN_Z ? min - boundingBox.minZ() : boundingBox.maxZ() - max;
+        // The adjustment is the wall's distance from the edge minus the hitbox width
+        double room = toEdge + wallAdjusts[side.ordinal()] + (max - min);
+        return room < EPS ? 0 : room;
     }
 
     private boolean isStandingOnTop(Player player) {
         return player.onGround && Math.abs(player.getBoundingBox().minY() - boundingBox.maxY()) < EPS;
     }
 
-    /** Offset from the edges without walls. */
-    private Vector3D openOffset(BoundingBox3D bb) {
+    /**
+     * How far the hitbox can still move until it leaves the block, per axis. You can't run off a side with
+     * a wall, so only the other side counts. Infinite when there are walls on both sides.
+     */
+    private Vector3D roomToRunOff(BoundingBox3D bb) {
+        // Past a wall's side means you're on another block behind it, so that side still counts then
+        boolean wallMinX = hasWall(Side.MIN_X) && bb.maxX() > boundingBox.minX();
+        boolean wallMaxX = hasWall(Side.MAX_X) && bb.minX() < boundingBox.maxX();
+        boolean wallMinZ = hasWall(Side.MIN_Z) && bb.maxZ() > boundingBox.minZ();
+        boolean wallMaxZ = hasWall(Side.MAX_Z) && bb.minZ() < boundingBox.maxZ();
         return new Vector3D(
-                axisOffset(boundingBox.minX(), boundingBox.maxX(), bb.minX(), bb.maxX(), 0, 0),
+                axisOffset(wallMinX ? Double.NEGATIVE_INFINITY : boundingBox.minX(),
+                        wallMaxX ? Double.POSITIVE_INFINITY : boundingBox.maxX(), bb.minX(), bb.maxX(), 0, 0),
                 0,
-                axisOffset(boundingBox.minZ(), boundingBox.maxZ(), bb.minZ(), bb.maxZ(), 0, 0)
+                axisOffset(wallMinZ ? Double.NEGATIVE_INFINITY : boundingBox.minZ(),
+                        wallMaxZ ? Double.POSITIVE_INFINITY : boundingBox.maxZ(), bb.minZ(), bb.maxZ(), 0, 0)
         );
     }
 
@@ -527,9 +564,9 @@ public class LandingBlock {
             }
         }
 
-        /** Whether the whole hitbox has to land on the block, so walls next to it matter. */
+        /** Whether walls next to the block matter: landing needs the whole hitbox on it, Takeoff can't run off there. */
         public boolean usesWalls() {
-            return this == LAND || this == HIT || this == Z_NEO;
+            return this == LAND || this == HIT || this == Z_NEO || this == TAKEOFF;
         }
 
         public LandingMode getNext() {
