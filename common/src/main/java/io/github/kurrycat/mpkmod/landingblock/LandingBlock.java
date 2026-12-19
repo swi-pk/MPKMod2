@@ -4,6 +4,7 @@ import io.github.kurrycat.mpkmod.compatibility.API;
 import io.github.kurrycat.mpkmod.compatibility.MCClasses.Player;
 import io.github.kurrycat.mpkmod.compatibility.MCClasses.WorldInteraction;
 import io.github.kurrycat.mpkmod.gui.infovars.InfoString;
+import io.github.kurrycat.mpkmod.settings.Settings;
 import io.github.kurrycat.mpkmod.util.BoundingBox3D;
 import io.github.kurrycat.mpkmod.util.Vector3D;
 
@@ -110,6 +111,13 @@ public class LandingBlock {
         }
 
         return save(offset, totalOffset(offset));
+    }
+
+    /** Touch and Takeoff have their own labels, so they can be kept out of the ones all modes share. */
+    public boolean showsInOffsetLabels() {
+        if (landingMode == LandingMode.TOUCH) return Settings.touchInOffsetLabels.getValue();
+        if (landingMode == LandingMode.TAKEOFF) return Settings.takeoffInOffsetLabels.getValue();
+        return true;
     }
 
     private Vector3D save(Vector3D offset, double total) {

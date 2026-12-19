@@ -90,7 +90,7 @@ public class Player {
     @InfoString.Getter
     public static LandingBlock getLatestLB() {
         return LandingBlockGuiScreen.lbs.stream()
-                .filter(lb -> lb.pb != null)
+                .filter(lb -> lb.pb != null && lb.showsInOffsetLabels())
                 .max(Comparator.comparing(o -> o.lastTimeOffsetSaved))
                 .orElse(new LandingBlock(BoundingBox3D.ZERO));
     }

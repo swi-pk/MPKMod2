@@ -39,6 +39,20 @@ public class Settings {
             true
     );
 
+    public static BooleanSetting touchInOffsetLabels = new BooleanSetting(
+            "touchInOffsetLabels",
+            "Touch in Offset Labels",
+            "Whether landing blocks in Touch mode also show in the normal offset labels (latestLB). They always show in the touch labels and the offset messages",
+            false
+    );
+
+    public static BooleanSetting takeoffInOffsetLabels = new BooleanSetting(
+            "takeoffInOffsetLabels",
+            "Takeoff in Offset Labels",
+            "Whether landing blocks in Takeoff mode also show in the normal offset labels (latestLB). They always show in the takeoff labels and the offset messages",
+            false
+    );
+
     public static BooleanSetting copyPositionShortcutEnabled = new BooleanSetting(
             "copyPositionShortcutEnabled",
             "Copy Position Shortcut",
