@@ -27,7 +27,7 @@ public class EdgeAdjuster {
     private static final Color BACKGROUND = new Color(31, 31, 31), SIZE_COLOR = new Color(190, 190, 190), INVERTED_COLOR = new Color(255, 190, 60);
 
     /** Kept while the game runs, so the next landing block starts with the same one. */
-    private static Extension extension = Extension.LADDER;
+    private static Extension extension = Extension.PIXEL;
     /** Use what's left of a full block instead, so 2px becomes 14px. */
     private static boolean inverted = false;
 
