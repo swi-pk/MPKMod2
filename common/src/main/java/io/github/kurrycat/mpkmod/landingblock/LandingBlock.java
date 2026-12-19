@@ -24,6 +24,7 @@ public class LandingBlock {
     public LandingMode landingMode = LandingMode.LAND;
     @InfoString.Field
     public BoundingBox3D boundingBox;
+    // Unchecked in the menu: not drawn and not measured
     public boolean enabled = true;
     public boolean highlight = false;
     // Color of this block's offset messages
@@ -81,6 +82,11 @@ public class LandingBlock {
     }
 
     public Vector3D saveOffsetIfInRange() {
+        if (!enabled) {
+            // Otherwise an unfinished approach would be recorded once it's enabled again
+            touchState = TouchState.OUT;
+            return null;
+        }
         if (landingMode == LandingMode.TOUCH) {
             BoundingBox3D playerBB = landingMode.getPlayerBB();
             if (playerBB == null) return null;

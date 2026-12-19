@@ -9,8 +9,10 @@ import io.github.kurrycat.mpkmod.util.Vector3D;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -82,6 +84,25 @@ public class TakeoffTest {
         // Ran off a block next to it
         assertNull(lb.takeoffOffset(tick(1.5, 1, true, false), tick(1.8, 1, true, false),
                 tick(2.1, 0.92, false, false), tick(2.4, 0.77, false, true)));
+    }
+
+    @Test
+    void disabledBlocksAreNotMeasured() {
+        List<Player> before = new ArrayList<>(Player.tickHistory);
+        Player.tickHistory.clear();
+        // Same jump as runOneTickPastTheEdge
+        Player.tickHistory.addAll(Arrays.asList(tick(0.9, 1.2, false, false), tick(1.29, 1, true, false),
+                tick(1.57, 1, true, false), jumpTick(1.9, 1.42)));
+        Player.takeoff = null;
+        lb.enabled = false;
+        try {
+            assertNull(lb.saveOffsetIfInRange());
+        } finally {
+            Player.tickHistory.clear();
+            Player.tickHistory.addAll(before);
+        }
+        assertNull(Player.takeoff);
+        assertNull(lb.pb);
     }
 
     @Test
